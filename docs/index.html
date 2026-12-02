@@ -6,6 +6,8 @@
 <title>음식 취향 지도</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
 <style>
 /* VOICE: 친구 수첩처럼 다정하고 가벼운 맛집 일기
    IDEA: 손으로 핀을 꽂아 둔 동네 지도 + 메모 카드
@@ -67,9 +69,12 @@ h3{font-size:15px;margin:18px 0 8px;color:var(--sub);font-weight:700}
 .banner.on{display:block}
 .mapwrap{position:relative;min-height:0}
 #map{position:absolute;inset:0;z-index:0}
-/* 어두운 지도: 카카오 타일 이미지만 반전해서 핀이 잘 보이게 */
-#map.dark{background:#0f1c2b}
-#map.dark img[src*="/api/v1/tile/"]{filter:invert(1) hue-rotate(185deg) saturate(.55) brightness(.95) contrast(.9)}
+#map.leaflet-container{background:#e9e5dc;font-family:inherit}
+#map.dark.leaflet-container{background:#1a1a1c}
+.leaflet-popup-content-wrapper{border-radius:12px}
+.leaflet-popup-content{font:14px/1.5 "Noto Sans KR",sans-serif;color:#1d1a17;margin:12px 16px}
+.leaflet-div-icon{background:none;border:0}
+.clu{display:grid;place-items:center;border-radius:50%;background:rgba(224,69,47,.95);border:3px solid #fff;color:#fff;font-weight:700;font-size:14px;box-shadow:0 2px 10px #0007}
 /* 지도 위 검색창 */
 .msearch{position:absolute;top:12px;left:12px;right:12px;z-index:5;max-width:460px}
 .msearch .box{display:flex;align-items:center;gap:8px;background:#fff;color:#1d1a17;border-radius:14px;box-shadow:0 4px 16px #0004;padding:0 14px}
@@ -105,9 +110,6 @@ textarea{min-height:70px;resize:vertical}
 .sharebox{display:flex;gap:8px;margin-top:10px}
 .sharebox input{font-size:13px}
 .btn.sm{min-height:36px;padding:0 12px;font-size:13px;margin-top:8px}
-.kpop{position:relative;bottom:40px;min-width:180px;max-width:260px;padding:10px 30px 10px 12px;border-radius:12px;background:#fff;color:#1d1a17;font:14px/1.5 "Noto Sans KR",sans-serif;box-shadow:0 4px 14px #0003;white-space:normal}
-.kpop::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fff}
-.kpop .x{position:absolute;top:2px;right:2px;width:28px;height:28px;border:0;border-radius:8px;background:none;color:#888;font-size:16px;line-height:1}
 .pinwrap{position:relative;width:30px;height:30px;cursor:pointer}
 .plabel{position:absolute;left:50%;top:100%;transform:translate(-50%,9px);white-space:nowrap;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:#fff;color:#1d1a17;box-shadow:0 1px 5px #0005;display:none;pointer-events:none}
 #map.labels .plabel{display:block}
@@ -210,8 +212,12 @@ textarea{min-height:70px;resize:vertical}
 </div></dialog>
 
 <!-- 카카오맵 JavaScript 키: 브라우저에 공개되는 키라 코드에 넣어도 됨. 카카오디벨로퍼스 [플랫폼 키] > [JavaScript SDK 도메인]에 등록된 주소에서만 동작 -->
-<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=0a7738b5ec52024ba57c49c382f355dd&libraries=services,clusterer&autoload=false"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<!-- 카카오는 장소 검색에만 사용 -->
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=0a7738b5ec52024ba57c49c382f355dd&libraries=services&autoload=false"></script>
 <script>
+let KS=null; // 카카오 장소 검색(services). 불러오기 전이거나 실패하면 null
 function startApp(){
 const CATS=['한식','중식','일식','양식','분식','고기','국밥·탕','카페·디저트','술집','기타'];
 const KEY='ftm.v1';
@@ -266,70 +272,66 @@ function compare(mine,theirs){
   return {shared,placeSim,tasteSim,recs};
 }
 
-/* ---------- 지도 (카카오맵) ---------- */
-const K=kakao.maps;
-const LL=(lat,lng)=>new K.LatLng(lat,lng);
-const map=new K.Map($('#map'),{center:LL(36.35,127.85),level:13});
-map.addControl(new K.ZoomControl(),K.ControlPosition.RIGHT);
-const mapRO=new ResizeObserver(()=>map.relayout());mapRO.observe($('#map'));
+/* ---------- 지도 (Leaflet + CARTO 바탕: 건물·가게 표시 없이 깔끔) ---------- */
+const TILES={
+  dark:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  light:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'};
+const map=L.map('map',{zoomControl:false,minZoom:6,maxZoom:18,worldCopyJump:false}).setView([36.35,127.85],7);
+L.control.zoom({position:'bottomright'}).addTo(map);
+const tile=L.tileLayer(TILES.dark,{subdomains:'abcd',maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+const mapRO=new ResizeObserver(()=>map.invalidateSize());mapRO.observe($('#map'));
 const markers={}; // id -> {pos, open()}
-let overlays=[],lastPts=[];
-// 멀리서 볼 때(레벨 9 이상) 가까운 핀끼리 숫자 묶음으로 표시
-const cstyle=n=>({width:n+'px',height:n+'px',lineHeight:(n-6)+'px',background:'rgba(224,69,47,.95)',border:'3px solid #fff',borderRadius:'50%',color:'#fff',textAlign:'center',fontWeight:'700',fontSize:'14px',boxShadow:'0 2px 10px rgba(0,0,0,.45)'});
-const clusterer=new K.MarkerClusterer({map,averageCenter:true,minLevel:9,gridSize:46,minClusterSize:2,calculator:[5,15],styles:[cstyle(38),cstyle(46),cstyle(54)]});
+let lastPts=[];
+// 멀리서 볼 때 가까운 핀끼리 숫자 묶음으로 표시 (확대 12 이상이면 낱개 핀)
+const cluster=L.markerClusterGroup({maxClusterRadius:50,disableClusteringAtZoom:12,showCoverageOnHover:false,spiderfyOnMaxZoom:false,
+  iconCreateFunction:c=>{const n=c.getChildCount(),sz=n<5?38:n<15?46:54;
+    return L.divIcon({className:'',html:`<div class="clu" style="width:${sz}px;height:${sz}px">${n}</div>`,iconSize:[sz,sz]});}}).addTo(map);
 // 가까이 확대하면 핀 아래에 가게 이름 표시
-const syncZoom=()=>$('#map').classList.toggle('labels',map.getLevel()<=6);
-K.event.addListener(map,'zoom_changed',syncZoom);syncZoom();
-const KOREA=new K.LatLngBounds(LL(33.1,125.0),LL(38.6,130.0));
-const viewKorea=()=>map.setBounds(KOREA,10,10,10,10);
+const syncZoom=()=>$('#map').classList.toggle('labels',map.getZoom()>=13);
+map.on('zoomend',syncZoom);syncZoom();
+const KOREA=L.latLngBounds([33.1,125.0],[38.6,130.0]);
+const viewKorea=()=>map.fitBounds(KOREA,{padding:[10,10]});
 function fitPts(pts){
   if(!pts.length){viewKorea();return;}
-  if(pts.length===1){map.setLevel(5);map.setCenter(LL(pts[0].lat,pts[0].lng));return;}
-  const b=new K.LatLngBounds();pts.forEach(p=>b.extend(LL(p.lat,p.lng)));
-  map.setBounds(b,80,40,70,40);
-  if(map.getLevel()<4)map.setLevel(4); // 너무 가까이 확대되지 않게
+  if(pts.length===1){map.setView([pts[0].lat,pts[0].lng],14);return;}
+  map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])),{paddingTopLeft:[40,80],paddingBottomRight:[40,70],maxZoom:15});
 }
-function focusPlace(id,maxLevel){
+function focusPlace(id,zoom){
   const m=markers[id];if(!m)return;
-  if(map.getLevel()>maxLevel)map.setLevel(maxLevel);
-  map.setCenter(m.pos);m.open();
+  map.setView(m.pos,Math.max(map.getZoom(),zoom)); // zoom 12 이상이면 묶음이 풀려 핀이 보임
+  m.open();
 }
-const pop=new K.CustomOverlay({clickable:true,xAnchor:.5,yAnchor:1,zIndex:10});
+const pinIcon=(cls,name)=>L.divIcon({className:'',html:`<div class="pinwrap"><div class="pin ${cls}"></div>${name?`<span class="plabel">${esc(name)}</span>`:''}</div>`,
+  iconSize:[30,30],iconAnchor:[15,36],popupAnchor:[0,-34]});
 function openPop(pos,html){
-  const el=document.createElement('div');el.className='kpop';
-  el.innerHTML=html+'<button class="x" aria-label="닫기">✕</button>';
-  el.querySelector('.x').onclick=()=>pop.setMap(null);
-  pop.setContent(el);pop.setPosition(pos);pop.setMap(map);
+  const el=document.createElement('div');el.innerHTML=html;
+  L.popup({maxWidth:260,minWidth:180,autoPanPaddingTopLeft:[20,80]}).setLatLng(pos).setContent(el).openOn(map);
   return el;
 }
 function addPin(p,cls,html){
-  const pos=LL(p.lat,p.lng);
-  const el=document.createElement('div');el.className='pinwrap';el.title=p.name;
-  el.innerHTML=`<div class="pin ${cls}"></div><span class="plabel">${esc(p.name)}</span>`;
-  const m={pos,open:()=>openPop(pos,html)};
-  el.onclick=m.open;
-  overlays.push(new K.CustomOverlay({position:pos,content:el,xAnchor:.5,yAnchor:1,clickable:true}));
-  markers[p.id]=m;
+  const pos=L.latLng(p.lat,p.lng);
+  const mk=L.marker(pos,{icon:pinIcon(cls,p.name),title:p.name});
+  const m={pos,marker:mk,open:()=>openPop(pos,html)};
+  mk.on('click',m.open);
+  cluster.addLayer(mk);markers[p.id]=m;
 }
 /* 검색 결과 임시 핀 */
-let searchOv=null;
-const clearSearchPin=()=>{if(searchOv){searchOv.setMap(null);searchOv=null;}};
+let searchMk=null;
+const clearSearchPin=()=>{if(searchMk){map.removeLayer(searchMk);searchMk=null;}};
 function showSearchPlace(x){
   clearSearchPin();
-  const pos=LL(x.lat,x.lng);
-  const el=document.createElement('div');el.className='pinwrap';el.title=x.name;el.innerHTML='<div class="pin search"></div>';
-  searchOv=new K.CustomOverlay({position:pos,content:el,xAnchor:.5,yAnchor:1,clickable:true,zIndex:5});searchOv.setMap(map);
-  if(map.getLevel()>4)map.setLevel(4);
-  map.setCenter(pos);
+  const pos=L.latLng(x.lat,x.lng);
+  searchMk=L.marker(pos,{icon:pinIcon('search'),zIndexOffset:1000,title:x.name}).addTo(map);
+  map.setView(pos,Math.max(map.getZoom(),16));
   const open=()=>{
     const pe=openPop(pos,`<b>${esc(x.name)}</b>${x.cat?` <span class="tag">${esc(x.cat)}</span>`:''}<br><span style="color:#888">${esc(x.addr)}</span><br>`+
       (x.saved?'<b style="color:#2f7d4f">이미 내 지도에 기록한 곳이에요</b>':'<button class="btn primary sm" data-rec>내 지도에 기록하기</button>'));
     pe.querySelector('[data-rec]')?.addEventListener('click',()=>{
-      pop.setMap(null);
+      map.closePopup();
       openPlace(null,{lat:x.lat,lng:x.lng},{name:x.name,region:guessRegion(x.jibun||x.addr),cat:guessCat(x.kcat)});
     });
   };
-  el.onclick=open;open();
+  searchMk.on('click',open);open();
 }
 /* 카카오 주소·분류로 지역과 음식 종류 추측 */
 function guessRegion(addr){
@@ -354,7 +356,7 @@ function popupHtml(p,who){
     `<span style="color:#888">${esc(p.region)}${p.menu?' · '+esc(p.menu):''}</span>${p.memo?'<br>'+esc(p.memo):''}${who?'<br><i style="color:#2c6fdb">'+esc(who)+'님의 기록</i>':''}`;
 }
 function drawMap(fit){
-  clusterer.clear();overlays=[];pop.setMap(null);clearSearchPin();
+  cluster.clearLayers();map.closePopup();clearSearchPin();
   for(const k in markers)delete markers[k];
   const onFriend=!$('#viewFriend').hidden&&friend;
   const pts=[];
@@ -367,24 +369,23 @@ function drawMap(fit){
       pts.push(p);
     });
   }
-  clusterer.addMarkers(overlays);
   lastPts=pts;
   $('#vAll').textContent=`핀 모아보기 · ${pts.length}`;$('#vAll').hidden=!pts.length;
   if(fit==='korea')viewKorea();       // 전국 지도로
   else if(fit)fitPts(pts);            // 보이는 핀이 다 들어오게
 }
-$('#vKorea').onclick=()=>{pop.setMap(null);viewKorea();};
-$('#vAll').onclick=()=>{pop.setMap(null);fitPts(lastPts);};
+$('#vKorea').onclick=()=>{map.closePopup();viewKorea();};
+$('#vAll').onclick=()=>{map.closePopup();fitPts(lastPts);};
 function applyStyle(){
   const dark=state.mapStyle!=='light';
-  $('#map').classList.toggle('dark',dark);$('#vStyle').textContent=dark?'밝은 지도':'어두운 지도';
+  $('#map').classList.toggle('dark',dark);tile.setUrl(dark?TILES.dark:TILES.light);$('#vStyle').textContent=dark?'밝은 지도':'어두운 지도';
 }
 $('#vStyle').onclick=()=>{state.mapStyle=state.mapStyle==='light'?'dark':'light';save();applyStyle();};
 applyStyle();
-K.event.addListener(map,'click',e=>{
-  if(!pickMode){pop.setMap(null);return;}
+map.on('click',e=>{
+  if(!pickMode)return;
   pickMode=false;showBanner('');
-  openPlace(null,{lat:e.latLng.getLat(),lng:e.latLng.getLng()});
+  openPlace(null,{lat:e.latlng.lat,lng:e.latlng.lng});
 });
 
 /* ---------- 내 지도 패널 ---------- */
@@ -472,7 +473,7 @@ $('#fCancel').onclick=()=>dlg.close();
 $('#fSearchBtn').onclick=()=>{
   const q=$('#fSearch').value.trim();if(!q)return;
   const box=$('#fSres');box.innerHTML='<span class="small">찾는 중…</span>';
-  const S=K.services;
+  const S=KS;if(!S){$('#fSres').innerHTML='<span class="small">장소 검색을 불러오지 못했어요. 지도에서 직접 눌러주세요.</span>';return;}
   const fail='<span class="small">위치 검색에 실패했어요. 지도에서 직접 눌러주세요.</span>';
   const show=list=>{
     if(!list.length){box.innerHTML='<span class="small">결과가 없어요. 동네 이름으로 찾은 뒤 지도에서 정확한 위치를 눌러도 돼요.</span>';return;}
@@ -519,9 +520,10 @@ function acQuery(pickFirst){
     .map(p=>({sec:'내 지도',kind:'saved',saved:true,name:p.name,sub:[p.region,p.cat,p.menu].filter(Boolean).join(' · '),id:p.id}));
   acItems=mine;acIdx=-1;acRender(q,true);
   // 2) 카카오 장소 검색
-  new K.services.Places().keywordSearch(q,(data,status)=>{
+  if(!KS){acItems=mine;acRender(q,false);ac.insertAdjacentHTML('beforeend','<div class="empty">장소 검색을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</div>');return;}
+  new KS.Places().keywordSearch(q,(data,status)=>{
     if(seq!==acSeq)return; // 더 최근 입력이 있으면 무시
-    const res=status===K.services.Status.OK?data.map(d=>{
+    const res=status===KS.Status.OK?data.map(d=>{
       const r={sec:'장소 검색',kind:'place',name:d.place_name,lat:+d.y,lng:+d.x,addr:d.road_address_name||d.address_name,jibun:d.address_name,
         kcat:d.category_name||'',cat:d.category_name?d.category_name.split(' > ').pop():''};
       r.sub=r.addr+(r.cat?' · '+r.cat:'');
@@ -536,7 +538,7 @@ function acPick(it){
   acClose();qIn.value=it.name;qIn.blur();
   if(it.kind==='saved'){
     if($('#viewMine').hidden||regionFilter!=='전체'){regionFilter='전체';setTab(false,false);}
-    focusPlace(it.id,3);
+    focusPlace(it.id,16);
   }else showSearchPlace(it);
 }
 qIn.addEventListener('input',()=>{clearTimeout(acTimer);acTimer=setTimeout(()=>acQuery(false),200);});
@@ -566,7 +568,7 @@ $('#placeForm').onsubmit=e=>{
     region:$('#fRegion').value.trim(),cat:pickedCat,menu:$('#fMenu').value.trim(),memo:$('#fMemo').value.trim(),again:$('#fAgain').value==='1'};
   if(!rec.name||!rec.region)return;
   if(editingId)state.places=state.places.map(p=>p.id===editingId?rec:p);else state.places.push(rec);
-  save();dlg.close();setTab(false,false);focusPlace(rec.id,5);
+  save();dlg.close();setTab(false,false);focusPlace(rec.id,14);
 };
 $('#addBtn').onclick=()=>{pickMode=true;showBanner('지도에서 가게 위치를 눌러주세요');if(window.innerWidth<760)$('#map').scrollIntoView({behavior:'smooth'});};
 
@@ -577,7 +579,7 @@ function ask(title,msg){return new Promise(res=>{const d=$('#confirmDlg');$('#cT
 document.querySelector('.panel').addEventListener('click',async e=>{
   const t=e.target.closest('button,[data-go]');if(!t)return;
   const d=t.dataset;
-  if(d.go){focusPlace(d.go,3);if(window.innerWidth<760)$('#map').scrollIntoView({behavior:'smooth'});}
+  if(d.go){focusPlace(d.go,16);if(window.innerWidth<760)$('#map').scrollIntoView({behavior:'smooth'});}
   else if(d.edit)openPlace(d.edit);
   else if(d.del){const p=state.places.find(x=>x.id===d.del);if(p&&await ask('기록을 삭제할까요?',`"${p.name}" 기록이 내 지도에서 지워져요.`)){state.places=state.places.filter(x=>x.id!==d.del);save();setTab(false,false);}}
   else if(d.take){const p=friend.places.find(x=>x.id===d.take);if(p&&!state.places.some(m=>same(m,p))){state.places.push({...p,id:'p'+Date.now().toString(36),memo:(p.memo?p.memo+' ':'')+`(${friend.nick}님 추천)`});save();t.textContent='담았어요';t.disabled=true;renderFriendKeep();}}
@@ -633,8 +635,9 @@ async function boot(){
 window.addEventListener('hashchange',boot);
 boot();
 }
-if(window.kakao&&kakao.maps&&kakao.maps.load)kakao.maps.load(startApp);
-else document.getElementById('map').innerHTML='<div class="mapmsg">카카오맵을 불러오지 못했어요.<br>카카오디벨로퍼스의 JavaScript SDK 도메인에 지금 주소('+location.origin+')가 등록돼 있는지 확인해 주세요.</div>';
+if(window.L&&L.markerClusterGroup)startApp();
+else document.getElementById('map').innerHTML='<div class="mapmsg">지도를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</div>';
+if(window.kakao&&kakao.maps&&kakao.maps.load)kakao.maps.load(()=>{KS=kakao.maps.services;});
 </script>
 </body>
 </html>
