@@ -164,6 +164,7 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 /* Leaflet 꾸미기 */
 .leaflet-container{font-family:inherit;background:#eef0f2}
 #map.dark.leaflet-container{background:#262626}
+#map:not(.dark) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.06) contrast(.9)}
 .leaflet-div-icon{background:none;border:0}
 .leaflet-bar{border:0!important;box-shadow:var(--sh-md)!important;border-radius:12px!important;overflow:hidden}
 .leaflet-bar a{width:36px!important;height:36px!important;line-height:36px!important;color:var(--g800)!important;border-color:var(--g100)!important}
@@ -368,12 +369,11 @@ function refineAreas(){ // 카카오로 정확한 시·도를 확인해 저장
 window.addEventListener('ks-ready',refineAreas);
 
 /* ---------- 지도 (Leaflet + Esri 캔버스 바탕: 건물·가게 없이 깔끔) ---------- */
-const TILES={
-  light:'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-  dark:'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'};
+// 밝은 회색 지도는 한국 확대 14 이상 데이터가 없어서, 어두운 지도(16까지 있음)를 색 반전해 밝은 지도로 씀
+const TILE_URL='https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
 const map=L.map('map',{zoomControl:false,minZoom:6,maxZoom:16}).setView([36.35,127.85],7);
 L.control.zoom({position:'bottomright'}).addTo(map);
-const tile=L.tileLayer(TILES.light,{maxZoom:16,attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
+const tile=L.tileLayer(TILE_URL,{maxZoom:16,attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
 new ResizeObserver(()=>map.invalidateSize()).observe($('#map'));
 // 한글 지명 (바탕 지도에 글자가 없어서 직접 표시)
 map.createPane('names').style.zIndex=450;map.getPane('names').style.pointerEvents='none';
@@ -468,7 +468,7 @@ function hoverPin(id,on){
 $('#vAll').onclick=()=>fitPts(lastPts);
 function applyStyle(){
   const dark=state.mapStyle==='dark';
-  $('#map').classList.toggle('dark',dark);tile.setUrl(dark?TILES.dark:TILES.light);$('#vStyle').textContent=dark?'밝은 지도':'어두운 지도';
+  $('#map').classList.toggle('dark',dark);$('#vStyle').textContent=dark?'밝은 지도':'어두운 지도';
 }
 $('#vStyle').onclick=()=>{state.mapStyle=state.mapStyle==='dark'?'light':'dark';save();applyStyle();};
 applyStyle();
