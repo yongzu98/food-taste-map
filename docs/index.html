@@ -290,11 +290,12 @@ const cluster=L.markerClusterGroup({maxClusterRadius:50,disableClusteringAtZoom:
 const syncZoom=()=>$('#map').classList.toggle('labels',map.getZoom()>=13);
 map.on('zoomend',syncZoom);syncZoom();
 const KOREA=L.latLngBounds([33.1,125.0],[38.6,130.0]);
-const viewKorea=()=>map.fitBounds(KOREA,{padding:[10,10]});
+let booted=false; // 첫 화면은 애니메이션 없이 바로 표시
+const viewKorea=()=>map.fitBounds(KOREA,{padding:[10,10],animate:booted});
 function fitPts(pts){
   if(!pts.length){viewKorea();return;}
-  if(pts.length===1){map.setView([pts[0].lat,pts[0].lng],14);return;}
-  map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])),{paddingTopLeft:[40,80],paddingBottomRight:[40,70],maxZoom:15});
+  if(pts.length===1){map.setView([pts[0].lat,pts[0].lng],14,{animate:booted});return;}
+  map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])),{paddingTopLeft:[40,80],paddingBottomRight:[40,70],maxZoom:15,animate:booted});
 }
 function focusPlace(id,zoom){
   const m=markers[id];if(!m)return;
@@ -629,8 +630,8 @@ function demoFriend(){
 async function boot(){
   updNick();
   const code=(location.hash.split('#m=')[1]||'').trim();
-  if(code){try{friend=await decodeMap(code);setTab(true);return;}catch(e){}}
-  setTab(false);
+  if(code){try{friend=await decodeMap(code);setTab(true);booted=true;return;}catch(e){}}
+  setTab(false);booted=true;
 }
 window.addEventListener('hashchange',boot);
 boot();
