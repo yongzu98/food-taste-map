@@ -70,7 +70,12 @@ h3{font-size:15px;margin:18px 0 8px;color:var(--sub);font-weight:700}
 .mapwrap{position:relative;min-height:0}
 #map{position:absolute;inset:0;z-index:0}
 #map.leaflet-container{background:#e9e5dc;font-family:inherit}
-#map.dark.leaflet-container{background:#1a1a1c}
+#map.dark.leaflet-container{background:#262626}
+.rname{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:700;color:#e8e2da;text-shadow:0 0 3px #000,0 0 6px #000;letter-spacing:.02em}
+.rname.city{font-size:13px}
+.rname.hood{font-size:12px;color:#bdb6ad}
+#map:not(.dark) .rname{color:#3a3530;text-shadow:0 0 3px #fff,0 0 6px #fff}
+#map:not(.dark) .rname.hood{color:#6b645d}
 .leaflet-popup-content-wrapper{border-radius:12px}
 .leaflet-popup-content{font:14px/1.5 "Noto Sans KR",sans-serif;color:#1d1a17;margin:12px 16px}
 .leaflet-div-icon{background:none;border:0}
@@ -272,13 +277,32 @@ function compare(mine,theirs){
   return {shared,placeSim,tasteSim,recs};
 }
 
-/* ---------- 지도 (Leaflet + CARTO 바탕: 건물·가게 표시 없이 깔끔) ---------- */
-const TILES={
-  dark:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-  light:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'};
-const map=L.map('map',{zoomControl:false,minZoom:6,maxZoom:18,worldCopyJump:false}).setView([36.35,127.85],7);
+/* ---------- 지도 (Leaflet + Esri 캔버스 바탕: 건물·가게 표시 없이 깔끔) ---------- */
+const TILES={ // Esri 캔버스 바탕: 땅·물·도로만 있고 건물·가게·글자 없음
+  dark:'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+  light:'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'};
+const map=L.map('map',{zoomControl:false,minZoom:6,maxZoom:16,worldCopyJump:false}).setView([36.35,127.85],7);
 L.control.zoom({position:'bottomright'}).addTo(map);
-const tile=L.tileLayer(TILES.dark,{subdomains:'abcd',maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+const tile=L.tileLayer(TILES.dark,{maxZoom:16,attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
+/* 한글 지명: 바탕 지도에 글자가 없어서 직접 표시 (멀리선 도시, 가까이선 동네) */
+map.createPane('names').style.zIndex=450;map.getPane('names').style.pointerEvents='none';
+const CITIES=[['서울',37.5665,126.978],['인천',37.4563,126.7052],['수원',37.2636,127.0286],['춘천',37.8813,127.7298],['원주',37.3422,127.9202],['강릉',37.7519,128.8761],['속초',38.207,128.5918],
+  ['청주',36.6424,127.489],['천안',36.8151,127.1139],['세종',36.48,127.289],['대전',36.3504,127.3845],['안동',36.5684,128.7294],['포항',36.019,129.3435],['대구',35.8714,128.6014],
+  ['경주',35.8562,129.2247],['울산',35.5384,129.3114],['부산',35.1796,129.0756],['창원',35.2281,128.6811],['진주',35.18,128.1076],['전주',35.8242,127.148],['광주',35.1595,126.8526],
+  ['목포',34.8118,126.3922],['여수',34.7604,127.6622],['제주',33.4996,126.5312],['서귀포',33.2541,126.56]];
+const HOODS=[['강남',37.4979,127.0276],['홍대',37.5563,126.9236],['성수',37.5446,127.0557],['종로',37.5729,126.9794],['을지로',37.5660,126.9910],['여의도',37.5219,126.9245],['잠실',37.5133,127.1001],
+  ['이태원',37.5345,126.9946],['신촌',37.5551,126.9368],['연남',37.5660,126.9238],['망원',37.5560,126.9100],['건대',37.5404,127.0692],['압구정',37.5271,127.0286],['사당',37.4766,126.9816],
+  ['노원',37.6542,127.0568],['부평',37.4894,126.7245],['송도',37.3826,126.6566],['분당',37.3595,127.1052],['판교',37.3947,127.1112],['일산',37.6584,126.7700],
+  ['해운대',35.1631,129.1636],['서면',35.1577,129.0596],['광안리',35.1532,129.1187],['동성로',35.8690,128.5960],['둔산',36.3515,127.3780],['상무',35.1520,126.8530]];
+const nameLayer=(list,cls)=>L.layerGroup(list.map(([n,lat,lng])=>L.marker([lat,lng],{pane:'names',interactive:false,keyboard:false,
+  icon:L.divIcon({className:'',html:`<span class="rname ${cls}">${n}</span>`,iconSize:[0,0]})})));
+const cityNames=nameLayer(CITIES,'city'),hoodNames=nameLayer(HOODS,'hood');
+function syncNames(){
+  const z=map.getZoom();
+  (z<=11?map.addLayer:map.removeLayer).call(map,cityNames);
+  (z>=11?map.addLayer:map.removeLayer).call(map,hoodNames);
+}
+map.on('zoomend',syncNames);syncNames();
 const mapRO=new ResizeObserver(()=>map.invalidateSize());mapRO.observe($('#map'));
 const markers={}; // id -> {pos, open()}
 let lastPts=[];
