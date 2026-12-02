@@ -168,8 +168,9 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .leaflet-bar{border:0!important;box-shadow:var(--sh-md)!important;border-radius:12px!important;overflow:hidden}
 .leaflet-bar a{width:36px!important;height:36px!important;line-height:36px!important;color:var(--g800)!important;border-color:var(--g100)!important}
 .leaflet-control-attribution{font-size:10px;background:rgba(255,255,255,.7)!important}
-.leaflet-tooltip.tip{background:var(--g900);color:#fff;border:0;border-radius:14px;padding:11px 13px;box-shadow:var(--sh-lg);font:inherit;font-size:13px;line-height:1.5;max-width:250px;white-space:normal;letter-spacing:-.01em}
+.leaflet-tooltip.tip{width:max-content;min-width:170px;background:var(--g900);color:#fff;border:0;border-radius:14px;padding:11px 13px;box-shadow:var(--sh-lg);font:inherit;font-size:13px;line-height:1.5;max-width:250px;white-space:normal;letter-spacing:-.01em}
 .leaflet-tooltip-top.tip::before{border-top-color:var(--g900)}
+.leaflet-tooltip-bottom.tip::before{border-bottom-color:var(--g900)}
 .tip b{font-size:15px;display:block}
 .tip .tmeta{color:#C9CED5}
 .tip .tmemo{color:#E5E8EB;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -402,11 +403,15 @@ const cluster=L.markerClusterGroup({maxClusterRadius:48,disableClusteringAtZoom:
 cluster.on('clustermouseover',e=>{
   const ms=e.layer.getAllChildMarkers().sort((a,b)=>b.options.rating-a.options.rating);
   const names=ms.slice(0,6).map(m=>`${m.options.rating>=5?'★ ':''}${esc(m.options.title)}`).join('<br>')+(ms.length>6?`<br>외 ${ms.length-6}곳`:'');
-  e.layer.bindTooltip(`<b>맛집 ${ms.length}곳</b>${names}<div class="tsub">누르면 확대돼요</div>`,{direction:'top',className:'tip',offset:[0,-20]}).openTooltip();
+  e.layer.bindTooltip(`<b>맛집 ${ms.length}곳</b>${names}<div class="tsub">누르면 확대돼요</div>`,{direction:'top',className:'tip',offset:[0,-20]});
+  const tt=e.layer.getTooltip(),below=map.latLngToContainerPoint(e.layer.getLatLng()).y<230;
+  tt.options.direction=below?'bottom':'top';tt.options.offset=below?[0,20]:[0,-20];e.layer.openTooltip();
 });
 cluster.on('clustermouseout',e=>e.layer.unbindTooltip());
 cluster.on('animationend',markSelected);
 
+// 지도 위쪽(검색창 근처)에 있으면 설명을 아래로 띄워 가려지지 않게
+const tipDir=(ll,tt,up)=>{const below=map.latLngToContainerPoint(ll).y<230;tt.options.direction=below?'bottom':'top';tt.options.offset=below?[0,up]:[0,0];};
 const KOREA=L.latLngBounds([33.1,125.0],[38.6,130.0]);
 const viewKorea=()=>map.fitBounds(KOREA,{padding:[10,10],animate:booted});
 function fitPts(pts){
@@ -433,6 +438,7 @@ function drawMap(fit){
     :state.places.filter(catOk).map(p=>({p,cls:tier(p)}));
   items.forEach(({p,cls,who})=>{
     const mk=L.marker([p.lat,p.lng],{icon:pinIcon(cls,p.name,rt(p)),title:p.name,rating:rt(p),riseOnHover:true,alt:p.name});
+    mk.on('mouseover',()=>tipDir(mk.getLatLng(),mk.getTooltip(),42)); // 툴팁보다 먼저 방향 결정
     mk.bindTooltip(tipHtml(p,who),{direction:'top',className:'tip'});
     mk.on('click',()=>who?openFDetail(p.id):openDetail(p.id));
     cluster.addLayer(mk);markers[p.id]={pos:L.latLng(p.lat,p.lng),marker:mk};
@@ -456,7 +462,8 @@ function focusPlace(id){
 }
 function hoverPin(id,on){
   const m=markers[id];if(!m)return;
-  if(cluster.getVisibleParent(m.marker)===m.marker)on?m.marker.openTooltip():m.marker.closeTooltip();
+  if(cluster.getVisibleParent(m.marker)!==m.marker)return;
+  if(on){tipDir(m.pos,m.marker.getTooltip(),42);m.marker.openTooltip();}else m.marker.closeTooltip();
 }
 $('#vAll').onclick=()=>fitPts(lastPts);
 function applyStyle(){
