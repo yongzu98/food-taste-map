@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>음식 취향 지도</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: 친구 수첩처럼 다정하고 가벼운 맛집 일기
+   IDEA: 손으로 핀을 꽂아 둔 동네 지도 + 메모 카드
+   PICTURE: 화면 절반을 채우는 실제 지도와 색깔 핀
+   COLOUR/TYPE: 흰 바탕, 고추장 레드 주색, 김 초록 보조, 노른자 노랑 포인트 / Noto Sans KR
+   LAYOUT: 넓으면 지도 왼쪽·패널 오른쪽, 좁으면 지도 위·패널 아래 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#16130f);--ink:light-dark(#1d1a17,#f3eee8);--sub:light-dark(#6d6660,#b3aba3);
+  --line:light-dark(#ece6df,#2f2a25);--card:light-dark(#faf7f3,#211d19);
+  --red:#e0452f;--green:#2f7d4f;--yolk:#f6b81c;--friend:#2c6fdb}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{display:grid;grid-template-rows:auto 1fr;height:100dvh}
+header{display:flex;align-items:center;gap:10px;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:8px;font:400 22px/1.1 "Gowun Dodum",sans-serif;margin-right:auto}
+.logo svg{flex:none}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:500;white-space:nowrap}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--yolk);outline-offset:1px}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ghost{border-color:transparent}
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);min-height:0}
+#map{min-height:0;background:var(--card)}
+.panel{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)}
+.tabs{display:flex;gap:4px;padding:10px 14px 0}
+.tab{flex:1;min-height:44px;border:0;border-bottom:3px solid transparent;background:none;font-weight:700;color:var(--sub)}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.tab.f[aria-selected=true]{border-color:var(--friend)}
+.view{overflow-y:auto;padding:14px;flex:1}
+.hint{background:var(--card);border-radius:14px;padding:14px 16px;color:var(--sub);font-size:15px}
+.hint b{color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}
+.chip{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+h2{font-size:20px;margin:6px 0 10px;line-height:1.2}
+h3{font-size:15px;margin:18px 0 8px;color:var(--sub);font-weight:700}
+.card{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:start;padding:12px;border-radius:14px;background:var(--card);margin-bottom:8px;border:2px solid transparent}
+.card.hot{border-color:var(--yolk)}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:7px;background:var(--red)}
+.card.fr .dot{background:var(--friend)}
+.card .t{font-weight:700;cursor:pointer}
+.card .m{grid-column:2/4;font-size:14px;color:var(--sub)}
+.card .acts{display:flex;gap:2px}
+.mini{min-height:36px;min-width:36px;padding:0 8px;border:0;border-radius:10px;background:none;color:var(--sub);font-size:13px}
+.mini:hover{background:var(--line)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--line);color:var(--ink);margin-right:4px}
+.tag.again{background:var(--yolk);color:#1d1a17}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 6px}
+.stat{background:var(--card);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1}
+.stat span{font-size:13px;color:var(--sub)}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0 10px}
+.bar i{display:block;height:100%;background:var(--friend)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1}
+.banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:900;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;box-shadow:0 6px 18px #0003;display:none;max-width:90%;text-align:center}
+.banner.on{display:block}
+.mapwrap{position:relative;min-height:0}
+#map{position:absolute;inset:0}
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#0006}
+.dlg{padding:20px}
+.dlg h2{margin-top:0}
+label{display:block;font-size:14px;font-weight:500;margin:12px 0 4px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px}
+textarea{min-height:70px;resize:vertical}
+.cats{display:flex;gap:6px;flex-wrap:wrap}
+.foot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.sres{margin-top:6px;display:grid;gap:4px}
+.sres button{text-align:left;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:14px}
+.small{font-size:13px;color:var(--sub)}
+.sharebox{display:flex;gap:8px;margin-top:10px}
+.sharebox input{font-size:13px}
+.leaflet-popup-content{font:14px/1.5 "Noto Sans KR",sans-serif}
+.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:3px solid #fff;box-shadow:0 2px 6px #0004}
+.pin.again{background:var(--yolk)}
+.pin.fr{background:var(--friend)}
+.pin.both{background:var(--green)}
+@media(max-width:760px){
+  .main{grid-template-columns:1fr;grid-template-rows:48vh 1fr}
+  .panel{border-left:0;border-top:1px solid var(--line)}
+  .logo{font-size:19px}
+  header .btn{padding:0 12px}
+}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2C9 2 5 6.5 5 12c0 7 10 16 10 16s10-9 10-16c0-5.5-4-10-10-10z" fill="#e0452f"/><circle cx="15" cy="12" r="4.5" fill="#f6b81c"/></svg>
+      음식 취향 지도
+    </div>
+    <button class="btn ghost" id="nickBtn">닉네임</button>
+    <button class="btn" id="shareBtn">친구에게 공유</button>
+    <button class="btn primary" id="addBtn">+ 맛집 기록</button>
+  </header>
+  <div class="main">
+    <div class="mapwrap"><div id="map" role="application" aria-label="맛집 지도"></div><div class="banner" id="banner"></div></div>
+    <section class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tabMine" aria-selected="true">내 지도</button>
+        <button class="tab f" role="tab" id="tabFriend" aria-selected="false">친구 지도 · 취향 비교</button>
+      </div>
+      <div class="view" id="viewMine"></div>
+      <div class="view" id="viewFriend" hidden></div>
+    </section>
+  </div>
+</div>
+
+<dialog id="placeDlg"><form class="dlg" id="placeForm" method="dialog">
+  <h2 id="placeTitle">맛집 기록하기</h2>
+  <label for="fName">가게 이름</label>
+  <input id="fName" required maxlength="40" placeholder="예: 동춘순대국">
+  <label for="fSearch">위치 찾기 <span class="small">(지도에서 누른 위치가 기본값이에요)</span></label>
+  <div class="row"><input id="fSearch" placeholder="주소나 동네 이름"><button type="button" class="btn" id="fSearchBtn" style="flex:none">찾기</button></div>
+  <div class="sres" id="fSres"></div>
+  <div class="small" id="fPos"></div>
+  <label for="fRegion">지역</label>
+  <input id="fRegion" list="regionList" required maxlength="20" placeholder="예: 성수, 부평, 연남">
+  <datalist id="regionList"></datalist>
+  <label>종류</label>
+  <div class="cats" id="fCats"></div>
+  <label for="fMenu">대표 메뉴</label>
+  <input id="fMenu" maxlength="40" placeholder="예: 순대국 특">
+  <label for="fMemo">한 줄 메모</label>
+  <textarea id="fMemo" maxlength="140" placeholder="예: 국물이 진하고 깍두기가 맛있음. 점심엔 웨이팅 있음"></textarea>
+  <label for="fAgain">다시 갈 집?</label>
+  <select id="fAgain"><option value="1">또 갈 집</option><option value="0">한 번이면 충분</option></select>
+  <div class="foot"><button type="button" class="btn" id="fCancel">취소</button><button class="btn primary" id="fSave">저장</button></div>
+</form></dialog>
+
+<dialog id="nickDlg"><form class="dlg" id="nickForm" method="dialog">
+  <h2>내 닉네임</h2>
+  <p class="small">친구에게 공유할 때 "OO님의 맛집 지도"로 보여요.</p>
+  <input id="nickIn" maxlength="16" required>
+  <div class="foot"><button type="button" class="btn" id="nickCancel">취소</button><button class="btn primary">저장</button></div>
+</form></dialog>
+
+<dialog id="shareDlg"><div class="dlg">
+  <h2>내 맛집 지도 공유</h2>
+  <p class="small">이 링크를 받은 친구는 내 지도를 보고, 자기 지도와 취향을 비교할 수 있어요. 링크 안에 기록이 통째로 들어 있어서 따로 가입할 필요가 없어요.</p>
+  <div class="sharebox"><input id="shareUrl" readonly><button class="btn primary" id="copyBtn" style="flex:none">복사</button></div>
+  <p class="small" id="shareMsg"></p>
+  <div class="foot"><button class="btn" id="shareClose">닫기</button></div>
+</div></dialog>
+
+<dialog id="confirmDlg"><div class="dlg">
+  <h2 id="cTitle">삭제할까요?</h2><p class="small" id="cMsg"></p>
+  <div class="foot"><button class="btn" id="cNo">취소</button><button class="btn primary" id="cYes">확인</button></div>
+</div></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const CATS=['한식','중식','일식','양식','분식','고기','국밥·탕','카페·디저트','술집','기타'];
+const KEY='ftm.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- 저장소 ---------- */
+let state={nick:'',places:[]};
+try{const raw=localStorage.getItem(KEY);if(raw)state=Object.assign(state,JSON.parse(raw));}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}};
+let friend=null; // {nick, places}
+let regionFilter='전체', friendRegion='전체';
+
+/* ---------- 공유 링크 인코딩 ---------- */
+const pack=p=>[p.name,+p.lat.toFixed(5),+p.lng.toFixed(5),p.region,CATS.indexOf(p.cat),p.menu||'',p.memo||'',p.again?1:0];
+const unpack=a=>({id:'f'+Math.random().toString(36).slice(2),name:a[0],lat:a[1],lng:a[2],region:a[3],cat:CATS[a[4]]||'기타',menu:a[5],memo:a[6],again:!!a[7]});
+const b64u=buf=>{let s='';new Uint8Array(buf).forEach(b=>s+=String.fromCharCode(b));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+const unb64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s);return Uint8Array.from(b,c=>c.charCodeAt(0));};
+async function encodeMap(){
+  const json=JSON.stringify({v:1,n:state.nick||'익명',p:state.places.map(pack)});
+  const data=new TextEncoder().encode(json);
+  if(window.CompressionStream){
+    const cs=new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return 'z'+b64u(await new Response(cs).arrayBuffer());
+  }
+  return 'j'+b64u(data);
+}
+async function decodeMap(code){
+  const kind=code[0],bytes=unb64u(code.slice(1));
+  let text;
+  if(kind==='z'){const ds=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));text=await new Response(ds).text();}
+  else text=new TextDecoder().decode(bytes);
+  const o=JSON.parse(text);
+  return {nick:String(o.n||'친구').slice(0,16),places:(o.p||[]).map(unpack).filter(p=>isFinite(p.lat)&&isFinite(p.lng))};
+}
+
+/* ---------- 취향 비교 ---------- */
+const norm=s=>String(s).replace(/\s|\(.*?\)|본점|지점/g,'').toLowerCase();
+const dist=(a,b)=>{const R=6371e3,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t;const x=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));};
+const same=(a,b)=>norm(a.name)===norm(b.name)&&(dist(a,b)<400||norm(a.region)===norm(b.region));
+function catVec(list){const v=CATS.map(()=>0);list.forEach(p=>v[CATS.indexOf(p.cat)]+=p.again?2:1);return v;}
+function cosine(a,b){let d=0,x=0,y=0;a.forEach((v,i)=>{d+=v*b[i];x+=v*v;y+=b[i]*b[i];});return x&&y?d/Math.sqrt(x*y):0;}
+function compare(mine,theirs){
+  const shared=theirs.filter(t=>mine.some(m=>same(m,t)));
+  const union=mine.length+theirs.length-shared.length;
+  const placeSim=union?shared.length/union:0;
+  const tasteSim=cosine(catVec(mine),catVec(theirs));
+  const myVec=catVec(mine);
+  const recs=theirs.filter(t=>!mine.some(m=>same(m,t)))
+    .map(t=>({p:t,score:(t.again?2:1)+(myVec[CATS.indexOf(t.cat)]>0?1:0)}))
+    .sort((a,b)=>b.score-a.score);
+  return {shared,placeSim,tasteSim,recs};
+}
+
+/* ---------- 지도 ---------- */
+const map=L.map('map',{zoomControl:true}).setView([37.53,126.86],11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const layer=L.layerGroup().addTo(map);
+const mapRO=new ResizeObserver(()=>map.invalidateSize());mapRO.observe($('#map'));
+const icon=cls=>L.divIcon({className:'',html:`<div class="pin ${cls}"></div>`,iconSize:[26,26],iconAnchor:[13,26],popupAnchor:[0,-24]});
+const markers={};
+let pickMode=false,pendingPos=null,editingId=null;
+const banner=$('#banner');
+const showBanner=t=>{banner.textContent=t;banner.classList.toggle('on',!!t);};
+
+function popupHtml(p,who){
+  return `<b>${esc(p.name)}</b> <span class="tag">${esc(p.cat)}</span>${p.again?'<span class="tag again">또 갈 집</span>':''}<br>`+
+    `<span style="color:#888">${esc(p.region)}${p.menu?' · '+esc(p.menu):''}</span>${p.memo?'<br>'+esc(p.memo):''}${who?'<br><i style="color:#2c6fdb">'+esc(who)+'님의 기록</i>':''}`;
+}
+function drawMap(fit){
+  layer.clearLayers();for(const k in markers)delete markers[k];
+  const onFriend=!$('#viewFriend').hidden&&friend;
+  const pts=[];
+  const mine=state.places.filter(p=>!onFriend&&(regionFilter==='전체'||p.region===regionFilter));
+  mine.forEach(p=>{const m=L.marker([p.lat,p.lng],{icon:icon(p.again?'again':'')}).bindPopup(popupHtml(p));m.addTo(layer);markers[p.id]=m;pts.push([p.lat,p.lng]);});
+  if(onFriend){
+    friend.places.filter(p=>friendRegion==='전체'||p.region===friendRegion).forEach(p=>{
+      const both=state.places.some(m=>same(m,p));
+      const m=L.marker([p.lat,p.lng],{icon:icon(both?'both':'fr')}).bindPopup(popupHtml(p,friend.nick)+(both?'<br><b style="color:#2f7d4f">나도 기록한 곳</b>':''));
+      m.addTo(layer);markers[p.id]=m;pts.push([p.lat,p.lng]);
+    });
+  }
+  if(fit&&pts.length)map.fitBounds(pts,{padding:[40,40],maxZoom:15});
+}
+map.on('click',e=>{
+  if(!pickMode)return;
+  pickMode=false;showBanner('');
+  openPlace(null,{lat:e.latlng.lat,lng:e.latlng.lng});
+});
+
+/* ---------- 내 지도 패널 ---------- */
+const regions=list=>[...new Set(list.map(p=>p.region))].sort((a,b)=>a.localeCompare(b,'ko'));
+function chipRow(list,cur,attr){
+  const rs=regions(list);if(rs.length<2)return '';
+  return `<div class="chips">${['전체',...rs].map(r=>`<button class="chip" ${attr}="${esc(r)}" aria-pressed="${r===cur}">${esc(r)}${r==='전체'?'':' '+list.filter(p=>p.region===r).length}</button>`).join('')}</div>`;
+}
+function card(p,fr){
+  return `<div class="card${fr?' fr':''}" data-id="${esc(p.id)}"><span class="dot"></span>
+    <div><span class="t" data-go="${esc(p.id)}">${esc(p.name)}</span><br><span class="tag">${esc(p.cat)}</span>${p.again?'<span class="tag again">또 갈 집</span>':''}</div>
+    <div class="acts">${fr?`<button class="mini" data-take="${esc(p.id)}">내 지도에 담기</button>`:`<button class="mini" data-edit="${esc(p.id)}">수정</button><button class="mini" data-del="${esc(p.id)}">삭제</button>`}</div>
+    <div class="m">${p.menu?esc(p.menu)+' · ':''}${esc(p.memo||'')}</div></div>`;
+}
+function renderMine(){
+  const v=$('#viewMine');const ps=state.places;
+  const who=state.nick?esc(state.nick)+'님의':'나의';
+  if(!ps.length){
+    v.innerHTML=`<h2>${who} 맛집 지도</h2><div class="hint"><b>첫 맛집을 기록해 보세요.</b><br>위의 <b>+ 맛집 기록</b>을 누르고 지도에서 가게 위치를 누르면 돼요. 동네별로 모아두면 친구에게 "우리 동네 맛집 지도"로 보낼 수 있어요.</div>
+      <h3>친구 지도를 받았나요?</h3><p class="small">친구 지도·취향 비교 탭에서 링크를 붙여넣으면 바로 볼 수 있어요.</p>`;return;
+  }
+  const list=ps.filter(p=>regionFilter==='전체'||p.region===regionFilter);
+  const groups={};list.forEach(p=>(groups[p.region]=groups[p.region]||[]).push(p));
+  v.innerHTML=`<h2>${who} 맛집 지도 <span class="small">${ps.length}곳 · 또 갈 집 ${ps.filter(p=>p.again).length}곳</span></h2>`+
+    chipRow(ps,regionFilter,'data-region')+
+    Object.keys(groups).sort((a,b)=>a.localeCompare(b,'ko')).map(r=>`<h3>${esc(r)} · ${groups[r].length}곳</h3>`+groups[r].map(p=>card(p)).join('')).join('');
+}
+
+/* ---------- 친구 패널 ---------- */
+function renderFriend(){
+  const v=$('#viewFriend');
+  const loader=`<h3>친구 지도 링크 불러오기</h3><div class="row"><input id="linkIn" placeholder="친구에게 받은 링크를 붙여넣으세요"><button class="btn" id="linkBtn" style="flex:none">불러오기</button></div><p class="small" id="linkMsg"></p>`;
+  if(!friend){
+    v.innerHTML=`<h2>친구 지도 · 취향 비교</h2><div class="hint"><b>친구가 보낸 지도 링크를 열면</b> 여기에 친구의 맛집이 파란 핀으로 나타나요. 내 지도와 겹치는 곳, 나와 입맛이 얼마나 비슷한지, 내가 아직 안 가본 친구 추천 맛집을 보여줘요.</div>
+      <p class="small">혼자 테스트해 보려면 <button class="mini" id="demoBtn" style="color:var(--friend);font-weight:700">예시 친구 지도 열기</button></p>`+loader;
+    return;
+  }
+  const c=compare(state.places,friend.places);
+  const pct=x=>Math.round(x*100);
+  const fl=friend.places.filter(p=>friendRegion==='전체'||p.region===friendRegion);
+  v.innerHTML=`<h2>${esc(friend.nick)}님의 맛집 지도 <span class="small">${friend.places.length}곳</span></h2>
+    ${state.places.length?`<div class="stats">
+      <div class="stat"><b>${c.shared.length}곳</b><span>둘 다 기록한 맛집</span></div>
+      <div class="stat"><b>${pct(c.placeSim)}%</b><span>맛집 겹침</span></div>
+      <div class="stat"><b>${pct(c.tasteSim)}%</b><span>음식 종류 취향 일치</span></div></div>
+      <div class="bar" aria-hidden="true"><i style="width:${pct(c.tasteSim)}%"></i></div>
+      <p class="small">${c.shared.length?'초록 핀은 둘 다 기록한 곳이에요. ':'아직 겹치는 가게는 없지만, 즐겨 먹는 음식 종류로 취향을 비교했어요. '}</p>
+      <h3>${esc(friend.nick)}님이 추천하는, 내가 안 가본 곳 ${c.recs.length}곳</h3>
+      ${c.recs.slice(0,8).map(r=>card(r.p,true)).join('')||'<p class="small">친구 맛집을 이미 다 가봤어요!</p>'}`
+    :`<div class="hint"><b>내 지도에 맛집을 몇 곳 기록하면</b> ${esc(friend.nick)}님과 취향이 얼마나 비슷한지 알려드려요.</div>`}
+    <h3>${esc(friend.nick)}님의 전체 기록</h3>${chipRow(friend.places,friendRegion,'data-fregion')}${fl.map(p=>card(p,true)).join('')}
+    <div class="foot" style="justify-content:flex-start"><button class="btn" id="closeFriend">친구 지도 닫기</button></div>`+loader;
+}
+
+/* ---------- 탭 ---------- */
+function setTab(f){
+  $('#tabMine').setAttribute('aria-selected',!f);$('#tabFriend').setAttribute('aria-selected',f);
+  $('#viewMine').hidden=f;$('#viewFriend').hidden=!f;
+  f?renderFriend():renderMine();drawMap(true);
+}
+$('#tabMine').onclick=()=>setTab(false);
+$('#tabFriend').onclick=()=>setTab(true);
+
+/* ---------- 기록 대화상자 ---------- */
+const dlg=$('#placeDlg');let pickedCat='한식';
+function drawCats(){$('#fCats').innerHTML=CATS.map(c=>`<button type="button" class="chip" data-cat="${c}" aria-pressed="${c===pickedCat}">${c}</button>`).join('');}
+function showPos(){$('#fPos').textContent=pendingPos?`선택한 위치: ${pendingPos.lat.toFixed(4)}, ${pendingPos.lng.toFixed(4)}`:'위치를 아직 고르지 않았어요. 주소로 찾거나, 취소하고 지도에서 위치를 눌러주세요.';}
+function openPlace(id,pos){
+  editingId=id;const p=id?state.places.find(x=>x.id===id):null;
+  pendingPos=p?{lat:p.lat,lng:p.lng}:pos||null;
+  $('#placeTitle').textContent=p?'맛집 기록 수정':'맛집 기록하기';
+  $('#fName').value=p?.name||'';$('#fRegion').value=p?.region||(state.places.at(-1)?.region||'');
+  $('#fMenu').value=p?.menu||'';$('#fMemo').value=p?.memo||'';$('#fAgain').value=p&&!p.again?'0':'1';
+  $('#fSearch').value='';$('#fSres').innerHTML='';pickedCat=p?.cat||'한식';drawCats();showPos();
+  $('#regionList').innerHTML=regions(state.places).map(r=>`<option value="${esc(r)}">`).join('');
+  dlg.showModal();$('#fName').focus();
+}
+$('#fCats').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){pickedCat=b.dataset.cat;drawCats();}};
+$('#fCancel').onclick=()=>dlg.close();
+$('#fSearchBtn').onclick=async()=>{
+  const q=$('#fSearch').value.trim();if(!q)return;
+  const box=$('#fSres');box.innerHTML='<span class="small">찾는 중…</span>';
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=kr&accept-language=ko&limit=5&q='+encodeURIComponent(q));
+    const js=await r.json();
+    if(!js.length){box.innerHTML='<span class="small">결과가 없어요. 동네 이름으로 찾은 뒤 지도에서 정확한 위치를 눌러도 돼요.</span>';return;}
+    box.innerHTML=js.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.display_name)}</button>`).join('');
+    box.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const x=js[+b.dataset.i];pendingPos={lat:+x.lat,lng:+x.lon};showPos();box.innerHTML='';};
+  }catch(e){box.innerHTML='<span class="small">위치 검색에 실패했어요. 지도에서 직접 눌러주세요.</span>';}
+};
+$('#placeForm').onsubmit=e=>{
+  e.preventDefault();
+  if(!pendingPos){showPos();$('#fSearch').focus();return;}
+  const rec={id:editingId||('p'+Date.now().toString(36)),name:$('#fName').value.trim(),lat:pendingPos.lat,lng:pendingPos.lng,
+    region:$('#fRegion').value.trim(),cat:pickedCat,menu:$('#fMenu').value.trim(),memo:$('#fMemo').value.trim(),again:$('#fAgain').value==='1'};
+  if(!rec.name||!rec.region)return;
+  if(editingId)state.places=state.places.map(p=>p.id===editingId?rec:p);else state.places.push(rec);
+  save();dlg.close();setTab(false);markers[rec.id]?.openPopup();
+};
+$('#addBtn').onclick=()=>{pickMode=true;showBanner('지도에서 가게 위치를 눌러주세요');if(window.innerWidth<760)$('#map').scrollIntoView({behavior:'smooth'});};
+
+/* ---------- 확인 대화상자 ---------- */
+function ask(title,msg){return new Promise(res=>{const d=$('#confirmDlg');$('#cTitle').textContent=title;$('#cMsg').textContent=msg;d.showModal();$('#cYes').onclick=()=>{d.close();res(true);};$('#cNo').onclick=()=>{d.close();res(false);};});}
+
+/* ---------- 목록 클릭 ---------- */
+document.querySelector('.panel').addEventListener('click',async e=>{
+  const t=e.target.closest('button,[data-go]');if(!t)return;
+  const d=t.dataset;
+  if(d.go){const m=markers[d.go];if(m){map.setView(m.getLatLng(),16);m.openPopup();}}
+  else if(d.edit)openPlace(d.edit);
+  else if(d.del){const p=state.places.find(x=>x.id===d.del);if(p&&await ask('기록을 삭제할까요?',`"${p.name}" 기록이 내 지도에서 지워져요.`)){state.places=state.places.filter(x=>x.id!==d.del);save();setTab(false);}}
+  else if(d.take){const p=friend.places.find(x=>x.id===d.take);if(p&&!state.places.some(m=>same(m,p))){state.places.push({...p,id:'p'+Date.now().toString(36),memo:(p.memo?p.memo+' ':'')+`(${friend.nick}님 추천)`});save();t.textContent='담았어요';t.disabled=true;renderFriendKeep();}}
+  else if(d.region!==undefined){regionFilter=d.region;renderMine();drawMap(true);}
+  else if(d.fregion!==undefined){friendRegion=d.fregion;renderFriend();drawMap(true);}
+  else if(t.id==='demoBtn'){friend=demoFriend();friendRegion='전체';setTab(true);}
+  else if(t.id==='closeFriend'){friend=null;history.replaceState(null,'',location.pathname);setTab(true);}
+  else if(t.id==='linkBtn'){
+    const val=$('#linkIn').value.trim();const code=(val.split('#m=')[1]||'').trim();
+    if(!code){$('#linkMsg').textContent='링크에서 지도 정보를 찾지 못했어요. 친구가 보낸 링크 전체를 붙여넣어 주세요.';return;}
+    try{friend=await decodeMap(code);friendRegion='전체';setTab(true);}catch(err){$('#linkMsg').textContent='링크가 손상된 것 같아요. 다시 받아주세요.';}
+  }
+});
+function renderFriendKeep(){drawMap(false);}
+
+/* ---------- 닉네임 / 공유 ---------- */
+const nickDlg=$('#nickDlg');
+function updNick(){$('#nickBtn').textContent=state.nick?state.nick+'님':'닉네임 정하기';}
+$('#nickBtn').onclick=()=>{$('#nickIn').value=state.nick;nickDlg.showModal();};
+$('#nickCancel').onclick=()=>nickDlg.close();
+$('#nickForm').onsubmit=e=>{e.preventDefault();state.nick=$('#nickIn').value.trim().slice(0,16);save();updNick();nickDlg.close();renderMine();};
+$('#shareBtn').onclick=async()=>{
+  const sd=$('#shareDlg');
+  if(!state.places.length){$('#shareUrl').value='';$('#shareMsg').textContent='먼저 맛집을 한 곳 이상 기록해 주세요.';sd.showModal();return;}
+  const code=await encodeMap();
+  $('#shareUrl').value=location.origin+location.pathname+'#m='+code;
+  $('#shareMsg').textContent=(state.nick?'':'닉네임을 정하면 친구에게 이름이 보여요. ')+`맛집 ${state.places.length}곳이 담긴 링크예요.`;
+  sd.showModal();$('#shareUrl').select();
+};
+$('#copyBtn').onclick=async()=>{const u=$('#shareUrl');try{await navigator.clipboard.writeText(u.value);$('#shareMsg').textContent='복사했어요. 카톡에 붙여넣어 보내보세요.';}catch(e){u.select();$('#shareMsg').textContent='자동 복사가 안 돼요. 선택된 링크를 직접 복사해 주세요.';}};
+$('#shareClose').onclick=()=>$('#shareDlg').close();
+
+/* ---------- 예시 친구 (가상의 가게, 테스트용) ---------- */
+function demoFriend(){
+  const P=(name,lat,lng,region,cat,menu,memo,again)=>({id:'d'+Math.random().toString(36).slice(2),name,lat,lng,region,cat,menu,memo,again});
+  return {nick:'예시친구',places:[
+    P('(예시) 성수 골목 국밥',37.5446,127.0557,'성수','국밥·탕','순대국','예시 데이터예요. 실제 가게가 아니에요',true),
+    P('(예시) 성수 라멘집',37.5426,127.0563,'성수','일식','돈코츠 라멘','예시 데이터예요',true),
+    P('(예시) 성수 베이커리',37.5449,127.0532,'성수','카페·디저트','소금빵','예시 데이터예요',false),
+    P('(예시) 부평 짬뽕',37.4894,126.7245,'부평','중식','차돌짬뽕','예시 데이터예요',true),
+    P('(예시) 부평 닭갈비',37.4910,126.7216,'부평','고기','철판 닭갈비','예시 데이터예요',true),
+    P('(예시) 연남 파스타',37.5660,126.9238,'연남','양식','봉골레','예시 데이터예요',false)
+  ]};
+}
+
+/* ---------- 시작 ---------- */
+async function boot(){
+  updNick();
+  const code=(location.hash.split('#m=')[1]||'').trim();
+  if(code){try{friend=await decodeMap(code);setTab(true);return;}catch(e){}}
+  setTab(false);
+}
+window.addEventListener('hashchange',boot);
+boot();
+}
+</script>
+</body>
+</html>
