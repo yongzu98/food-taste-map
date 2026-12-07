@@ -90,7 +90,11 @@ header{display:flex;align-items:center;gap:8px;min-height:64px;padding:8px 20px;
 .st{color:var(--star);letter-spacing:-.05em}.st .off{color:var(--g300)}
 .badge{display:inline-block;padding:1px 6px;border-radius:6px;font-size:11.5px;font-weight:700;vertical-align:2px;margin-left:6px}
 .badge.best{background:var(--red-50);color:var(--red)}.badge.good{background:var(--blue-50);color:var(--blue-a)}
-.badge.fr{background:var(--purple-50);color:var(--purple)}.badge.both{background:var(--green-50);color:var(--green)}
+.badge.fr{background:var(--purple-50);color:var(--purple)}.badge.web{background:#FFF4E5;color:#B25E00}
+.src{font-size:12.5px;color:var(--g600)}.src a{color:var(--g700)}
+.steps{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px;font-size:14px}.steps li{display:flex;gap:8px;align-items:center;color:var(--g700)}.steps li.ok{color:var(--g500)}.steps i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;background:var(--g200);color:var(--g600);flex:none}.steps li.ok i{background:var(--blue);color:#fff}
+.blend{background:linear-gradient(135deg,#3182F6,#7B5CF5);color:#fff;border-radius:24px;padding:22px;margin:16px 0}.blend .big{font-size:44px;font-weight:800;line-height:1.1;letter-spacing:-.03em}.blend .who2{font-weight:700;opacity:.9}.blend .tie{margin-top:10px;font-size:14.5px;background:rgba(255,255,255,.16);border-radius:12px;padding:10px 12px}
+.chk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px}.chk:hover{background:var(--g50)}.chk input{width:20px;height:20px;flex:none}.badge.both{background:var(--green-50);color:var(--green)}
 .hero{background:var(--g50);border-radius:24px;padding:28px 22px;text-align:center;margin-top:18px}
 .hero .emo{font-size:44px;line-height:1}
 .hero b{display:block;font-size:18px;margin:12px 0 6px}
@@ -312,8 +316,8 @@ dialog::backdrop{background:rgba(0,23,51,.4)}
 <script>
 let KS=null; // 카카오 services. 불러오기 전이거나 실패하면 null
 function startApp(){
-const CATS=['한식','중식','일식','양식','분식','고기','국밥·탕','카페·디저트','술집','기타'];
-const EMO={'한식':'🍚','중식':'🥟','일식':'🍣','양식':'🍝','분식':'🍢','고기':'🥩','국밥·탕':'🍲','카페·디저트':'🍰','술집':'🍺','기타':'🍴'};
+const CATS=['한식','중식','일식','양식','분식','고기','국밥·탕','카페·디저트','술집','기타','아시안']; // 공유 링크 호환을 위해 새 종류는 끝에 추가
+const EMO={'한식':'🍚','중식':'🥟','일식':'🍣','양식':'🍝','분식':'🍢','고기':'🥩','국밥·탕':'🍲','카페·디저트':'🍰','술집':'🍺','기타':'🍴','아시안':'🍜'};
 const RATE={5:'인생 맛집',4:'또 갈 집',3:'괜찮아요',2:'그저 그래요',1:'별로예요'};
 const KEY='ftm.v1';
 const $=s=>document.querySelector(s);
@@ -636,6 +640,7 @@ function renderPanel(){
   else if(view.type==='new')renderNew();
   else if(view.type==='fdetail')renderFDetail();
   else if(view.type==='rdetail')renderRDetail();
+  else if(view.type==='team')renderTeam();
   else if(tab==='eat')renderEat();
   else if(tab==='friend')friend?renderFriend():renderFriends();
   else renderMine();
@@ -696,7 +701,10 @@ function renderFriend(){
   const c=compare(state.places,friend.places),m=fMatch(friend);
   const fl=friend.places.filter(p=>(area==='수도권 밖'?zoneOf(p)===area:inZone(p,area))&&catOk(p));
   const mode=p=>state.places.some(m=>same(m,p))?'both':'fr';
-  V.innerHTML=`<div class="dhead"><button class="backbtn" data-flist>‹ 입맛 이웃</button></div><h2 class="t3">${esc(friend.nick)}님의 맛집 지도</h2><p class="sub">${friend.places.length}곳 · 인생 맛집 ${friend.places.filter(p=>rt(p)>=5).length}곳</p>
+  const cu=friend.curator;
+  V.innerHTML=`<div class="dhead"><button class="backbtn" data-flist>‹ 입맛 이웃</button></div><h2 class="t3">${esc(friend.nick)}${cu?'':'님'}의 맛집 지도</h2><p class="sub">${cu?'<span class="badge web" style="margin:0 4px 0 0">웹 출처</span>':''}${friend.places.length}곳 · 인생 맛집 ${friend.places.filter(p=>rt(p)>=5).length}곳</p>
+    ${cu?`<div class="note">실제 가입자가 아니라 <b>${esc(cu.source_name)}</b>에 공개된 글(${esc(cu.note)})을 바탕으로 만든 사용자예요. 별점은 글 내용으로 추정했고, 메모는 원문을 요약한 거예요. <a href="${esc(cu.source_url)}" target="_blank" rel="noopener">원문 보기 ↗</a></div>`:''}
+    ${state.places.length?blendCard(friend):''}
     ${state.places.length?`<div class="stats"><div class="stat good"><b>${pct(m.score)}%</b><span>입맛 일치</span></div><div class="stat"><b>${m.shared}곳</b><span>둘 다 간 곳</span></div><div class="stat"><b>${m.agree==null?'-':pct(m.agree)+'%'}</b><span>별점 비슷함</span></div></div>
       <div class="bar" aria-hidden="true"><i style="width:${pct(m.score)}%"></i></div>
       <p class="sub" style="margin-top:0">${m.shared?'같이 간 곳의 별점이 비슷할수록, 좋아하는 음식 종류가 비슷할수록 높아져요.':'같이 간 곳이 생기면 별점까지 비교해서 더 정확해져요.'}</p>
@@ -711,18 +719,17 @@ const NEED=5; // 이 개수 이상 기록하면 입맛 이웃을 찾아줌
 function renderFriends(){
   const loader=`<label class="fl" for="linkIn">친구 지도 링크 추가</label><div class="sharebox"><input class="inp" id="linkIn" placeholder="친구에게 받은 링크를 붙여넣으세요"><button class="btn secondary" id="linkBtn">추가</button></div><p class="err" id="linkMsg"></p>`;
   const row=(f,m,tag)=>`<button class="item" data-friend="${esc(f.id)}"><span class="av fr letter" aria-hidden="true">${esc((f.nick||'?')[0])}</span>
-      <span class="txt"><span class="nm">${esc(f.nick)}님${tag||''}</span>
+      <span class="txt"><span class="nm">${esc(f.nick)}${f.curator?'':'님'}${f.curator?'<span class="badge web">웹 출처</span>':''}${tag||''}</span>
       <span class="meta">${m.score==null?'입맛 비교 전':`입맛 <b style="color:var(--purple)">${pct(m.score)}%</b> 일치`}${m.shared?` · 같이 간 곳 ${m.shared}`:''} · 맛집 ${f.places.length}곳 · 인생 맛집 ${f.places.filter(p=>rt(p)>=5).length}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
   const n=state.places.length,nb=neighbors().slice(0,10);
   let top='';
-  if(n<NEED)top=`<div class="box"><b>맛집을 ${NEED}곳 이상 기록하면 입맛 맞는 사람을 찾아드려요</b>
-      <div class="bar" style="margin:10px 0 6px"><i style="width:${n/NEED*100}%"></i></div><p class="sub" style="margin:0">지금 ${n}곳 · ${NEED-n}곳 더 기록해 주세요. 같은 가게에 비슷한 별점을 준 사람일수록 입맛이 맞는다고 봐요.</p>
-      <button class="btn primary" data-act="add" style="margin-top:12px">맛집 기록하기</button></div>`;
+  if(n<NEED)top=progressBox(true);
   else if(cloud!=='on')top=`<div class="note">${cloud==='connecting'?'서버에 연결하는 중이에요…':'서버에 연결하지 못해서 지금은 링크로 받은 친구만 비교할 수 있어요.'}${cloudErr?`<br><span class="sub">(${esc(cloudErr)})</span>`:''}</div>`;
   else if(!nb.length)top=`<div class="hero"><div class="emo">🌱</div><b>아직 비교할 사람이 없어요</b><p>사용자가 늘면 자동으로 입맛 맞는 사람을 찾아드려요.<br>친구에게 사이트를 알려주세요.</p><button class="btn secondary" data-act="share">내 지도 공유하기</button></div>`;
-  else top=`<div class="list" style="margin-top:10px">${nb.map(({p,m},i)=>row(p,m,i<3?'<span class="badge best">TOP '+(i+1)+'</span>':'')).join('')}</div>`;
+  else top=`<div class="list" style="margin-top:10px">${nb.map(({p,m},i)=>row(p,m,i<3&&m.score>=.5?'<span class="badge best">TOP '+(i+1)+'</span>':'')).join('')}</div>`;
   const fl=state.friends.map(f=>({f,m:fMatch(f)})).sort((a,b)=>(b.m.score??-1)-(a.m.score??-1));
   V.innerHTML=`<h2 class="t3">나와 입맛 맞는 사람</h2><p class="sub">내 지도를 바탕으로, 같은 가게에 비슷한 별점을 주고 좋아하는 음식 종류가 비슷한 사람을 찾아요.</p>${top}
+    ${n>=1&&(nb.length||state.friends.length)?'<button class="btn secondary lg" data-act="team" style="margin-top:14px">👥 팀 점심 블렌드 만들기</button>':''}
     <div class="sec">🔗 링크로 받은 친구<span class="cnt">${fl.length}</span></div>
     ${fl.length?`<div class="list">${fl.map(({f,m})=>row(f,m,f.demo?'<span class="badge fr">예시</span>':'')).join('')}</div>`:'<p class="sub">친구에게 받은 지도 링크를 붙여넣으면 여기에 모여요.</p>'}
     ${state.friends.some(f=>f.demo)?'':'<button class="btn grey" id="demoBtn" style="margin-top:10px">예시 친구 지도 담아보기</button>'}
@@ -753,7 +760,8 @@ function lunchRecs(){
   const groups=[];
   const add=(p,e)=>{let g=groups.find(g=>same(g.p,p));if(!g){g={p,ends:[]};groups.push(g);}g.ends.push(e);};
   state.places.filter(near).forEach(p=>add(p,{who:'나',r:rt(p),memo:p.memo,menu:p.menu,w:1.2,me:true,id:p.id}));
-  recSources().forEach(f=>{const m=fMatch(f);f.places.filter(near).forEach(p=>add(p,{who:f.nick,r:rt(p),memo:p.memo,menu:p.menu,w:m.score??.5,pct:m.score,fid:f.id,demo:f.demo,cloud:f.cloud}));});
+  recSources().forEach(f=>{const m=fMatch(f);f.places.filter(near).forEach(p=>add(p,{who:f.nick,r:rt(p),memo:p.memo,menu:p.menu,w:(m.score??.5)*(f.curator?.8:1),pct:m.score,fid:f.id,demo:f.demo,cloud:f.cloud,
+    src:f.curator?{name:f.curator.source_name,url:p.source_url||f.curator.source_url,basis:p.rating_basis}:null}));}); // 웹 출처는 실제 사용자보다 가중치를 조금 낮춤
   return groups.map(g=>{
     const me=g.ends.find(e=>e.me);
     if(me&&me.r<=2)return null;                       // 내가 별로라고 한 곳은 다시 추천하지 않음
@@ -767,7 +775,7 @@ function lunchRecs(){
 }
 function endLine(e){
   if(e.me)return `<b class="me">나</b> ${stars(e.r)} ${RATE[e.r]}${e.memo?' · '+esc(e.memo):''}`;
-  return `${e.pct!=null?`<span class="pct">입맛 ${pct(e.pct)}%</span>`:''}<b>${esc(e.who)}님</b> ${stars(e.r)}${e.memo?' · '+esc(e.memo):''}`;
+  return `${e.pct!=null?`<span class="pct">입맛 ${pct(e.pct)}%</span>`:''}${e.src?'<span class="badge web" style="margin:0 4px 0 0">웹 출처</span>':''}<b>${esc(e.who)}${e.src?'':'님'}</b> ${stars(e.r)}${e.memo?' · '+esc(e.memo):''}`;
 }
 function recTip(g){
   const p=g.p;
@@ -788,7 +796,7 @@ function loadNearby(){ // 아는 사람 평가가 없는 근처 식당 (카카�
       cat:(d.category_name||'').split(' > ').pop(),jibun:d.address_name,addr:d.road_address_name||d.address_name})):[];
     if(tab==='eat'&&view.type==='list')renderPanel();
   };
-  const KW={'한식':'한식','중식':'중식','일식':'일식','양식':'양식','분식':'분식','고기':'고기','국밥·탕':'국밥','카페·디저트':'카페','술집':'술집'};
+  const KW={'한식':'한식','중식':'중식','일식':'일식','양식':'양식','분식':'분식','고기':'고기','국밥·탕':'국밥','카페·디저트':'카페','술집':'술집','아시안':'쌀국수'};
   if(cat==='전체'||!KW[cat])P.categorySearch('FD6',cb,opt);
   else P.keywordSearch(KW[cat],cb,{...opt,category_group_code:cat==='카페·디저트'?'CE7':'FD6'});
 }
@@ -804,7 +812,8 @@ function renderEat(){
         <div class="spotres" id="spotRes">${spotRes.map((r,i)=>`<button data-spotpick="${i}"><b>${esc(r.name)}</b><span class="ad">${esc(r.addr)}</span></button>`).join('')}</div>`:''}
       ${s?`<label class="fl" style="margin-top:14px">얼마나 걸어갈래요?</label><div class="seg" role="group" aria-label="걸어갈 거리">${WALK.map(([m,l])=>`<button data-walk="${m}" aria-pressed="${L_.walk===m}">도보 ${l}</button>`).join('')}</div>`:''}
     </div>`;
-  if(!s){V.innerHTML=html+`<div class="note">한 번 정해두면 다음부터는 버튼 한 번으로 추천을 받아요. 정한 곳은 이 기기에만 저장돼요.</div>`;return;}
+  if(!s){V.innerHTML=html+`<div class="note">한 번 정해두면 다음부터는 버튼 한 번으로 추천을 받아요. 정한 곳은 이 기기에만 저장돼요.</div>`+progressBox(false);return;}
+  if(profilePct()<100)html+=progressBox(false);
   html+=`<div class="chips" style="margin-top:14px">${['전체',...catsByPref].map(c=>`<button class="chip" data-lcat="${c}" aria-pressed="${c===L_.cat}">${c==='전체'?'다 좋아':EMO[c]+' '+c}</button>`).join('')}</div>
     <p class="taste">${state.places.length>=3?`내 입맛: ${top.map(([c,v])=>`<b>${EMO[c]} ${c}</b> ${pct(v)}%`).join(' · ')}`:`맛집을 3곳 이상 기록하면 입맛을 파악해서 좋아하는 종류를 먼저 보여드려요.`}</p>`;
   const recs=recCache,where=`${esc(s.name)} 도보 ${WALK.find(w=>w[0]===L_.walk)[1]}`;
@@ -850,8 +859,9 @@ function renderRDetail(){
     <h2 class="t3">${esc(p.name)}</h2><p class="sub">${EMO[p.cat]||''} ${esc(p.cat)} · ${esc(state.lunch.spot.name)}에서 도보 ${walkMin(g.d)}분</p>
     <p class="addr" id="dAddr">📍 위치 확인 중…</p>
     <div class="sec">누가 추천했나요<span class="cnt">${g.ends.length}명</span></div>
-    <div class="ends">${g.ends.map(e=>`<div class="end"><div class="h"><span>${e.me?'나':esc(e.who)+'님'}${e.pct!=null?` <span class="pct">입맛 ${pct(e.pct)}% 일치</span>`:''}</span><span>${stars(e.r)}</span></div>
-      <div class="m">${RATE[e.r]}${e.menu?' · '+esc(e.menu):''}${e.memo?`<br>"${esc(e.memo)}"`:''}</div></div>`).join('')}</div>
+    <div class="ends">${g.ends.map(e=>`<div class="end"><div class="h"><span>${e.src?'<span class="badge web" style="margin:0 4px 0 0">웹 출처</span>':''}${e.me?'나':esc(e.who)+(e.src?'':'님')}${e.pct!=null?` <span class="pct">입맛 ${pct(e.pct)}% 일치</span>`:''}</span><span>${stars(e.r)}</span></div>
+      <div class="m">${RATE[e.r]}${e.menu?' · '+esc(e.menu):''}${e.memo?`<br>${e.src?esc(e.memo):'"'+esc(e.memo)+'"'}`:''}</div>
+      ${e.src?`<div class="src" style="margin-top:6px">별점은 글 내용으로 추정 (${esc(e.src.basis)}) · <a href="${esc(e.src.url)}" target="_blank" rel="noopener">${esc(e.src.name)} 원문 ↗</a></div>`:''}</div>`).join('')}</div>
     ${g.mine?`<button class="btn grey lg" data-open="${esc(g.mine.id)}">내 기록 보기·고치기</button>`
       :`<button class="btn primary lg" id="rTake">가봤어요 · 내 별점 남기기</button>`}
     <div class="row2"><a class="btn grey" href="https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}" target="_blank" rel="noopener">길찾기</a>
@@ -859,6 +869,101 @@ function renderRDetail(){
     <p class="sub" style="margin-top:14px">다녀와서 별점을 남기면, 이 집을 추천한 사람과 내 입맛이 얼마나 맞는지에 반영돼요. 2점 이하로 남기면 다시 추천하지 않아요.</p>`;
   $('#rTake')?.addEventListener('click',()=>openNew(newDraft({name:p.name,lat:p.lat,lng:p.lng,region:p.region,cat:p.cat,menu:p.menu||'',memo:'',zone:p.zone})));
   loadAddr(p.lat,p.lng);
+}
+
+/* ---------- 입맛 프로필 완성도 (부여된 진척 효과: 실제로 한 행동만큼 채워서 시작) ---------- */
+function profileSteps(){
+  const n=Math.min(state.places.length,NEED);
+  return [
+    {ok:!!state.lunch.spot,label:'기준 위치 정하기',w:10},
+    {ok:!!state.nick,label:'닉네임 정하기',w:10,act:'nick'},
+    {ok:n>=NEED,label:`맛집 ${NEED}곳 별점 남기기 (${n}/${NEED})`,w:80,part:n/NEED,act:'add'}];
+}
+const profilePct=()=>Math.round(profileSteps().reduce((t,x)=>t+(x.part!=null?x.part:x.ok?1:0)*x.w,0));
+function progressBox(big){
+  const st=profileSteps(),p=profilePct(),next=st.find(x=>!x.ok);
+  return `<div class="box"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>입맛 프로필 ${p}% 완성</b><span class="sub" style="margin:0">100%가 되면 입맛 이웃이 열려요</span></div>
+    <div class="bar" style="margin:10px 0 4px"><i style="width:${p}%"></i></div>
+    ${big||p<100?`<ul class="steps">${st.map(x=>`<li class="${x.ok?'ok':''}"><i>${x.ok?'✓':''}</i>${x.label}</li>`).join('')}</ul>`:''}
+    ${next&&next.act?`<button class="btn primary" data-act="${next.act}" style="margin-top:12px">${next.act==='add'?'맛집 별점 남기기':'닉네임 정하기'}</button>`:''}</div>`;
+}
+
+/* ---------- 입맛 블렌드 (1:1, 팀) ---------- */
+function blendOf(f){
+  const mine=state.places,theirs=f.places,m=fMatch(f);
+  const pairs=[];theirs.forEach(t=>{const x=mine.find(y=>same(y,t));if(x)pairs.push({me:x,them:t,sum:rt(x)+rt(t)});});
+  pairs.sort((a,b)=>b.sum-a.sum);
+  const tie=pairs.find(x=>rt(x.me)>=4&&rt(x.them)>=4);
+  const cv=catVec(mine),tv=catVec(theirs);
+  const topCat=CATS.map((c,i)=>[c,Math.min(cv[i],tv[i])]).sort((a,b)=>b[1]-a[1])[0];
+  // 둘 다 좋아할 곳: 한 사람이 4점 이상, 다른 사람은 안 가봤지만 그 종류를 좋아함
+  const cand=[...theirs.filter(t=>rt(t)>=4&&!mine.some(x=>same(x,t))&&cv[CATS.indexOf(t.cat)]>0).map(p=>({p,by:f.nick})),
+              ...mine.filter(x=>rt(x)>=4&&!theirs.some(t=>same(x,t))&&tv[CATS.indexOf(x.cat)]>0).map(p=>({p,by:'나'}))]
+    .sort((a,b)=>rt(b.p)-rt(a.p)).slice(0,5);
+  return {m,tie,topCat:topCat&&topCat[1]>0?topCat[0]:null,cand,shared:pairs.length};
+}
+function blendCard(f){
+  const b=blendOf(f),who=f.nick+(f.curator?'':'님');
+  if(b.m.score==null)return '';
+  return `<div class="blend"><div class="who2">${esc(state.nick||'나')} × ${esc(who)} · 입맛 블렌드</div><div class="big">${pct(b.m.score)}%</div>
+    <div>입맛 일치${b.shared?` · 같이 간 곳 ${b.shared}곳`:''}</div>
+    <div class="tie">${b.tie?`🤝 우리를 이어준 집: <b>${esc(b.tie.me.name)}</b> (나 ${rt(b.tie.me)}점 · ${esc(who)} ${rt(b.tie.them)}점)`:b.topCat?`🤝 둘 다 좋아하는 종류: <b>${EMO[b.topCat]} ${b.topCat}</b>`:'🤝 아직 같이 간 곳이 없어요'}</div></div>
+    ${b.cand.length?`<div class="sec">💞 둘 다 좋아할 것 같은 곳<span class="cnt">${b.cand.length}</span></div><div class="list">${b.cand.map(x=>x.by==='나'?item(x.p,'mine'):item(x.p,'fr')).join('')}</div>`:''}
+    <button class="btn secondary" data-act="blendshare" data-fid="${esc(f.id)}" style="margin-top:10px">블렌드 카드 공유하기</button>`;
+}
+// 공유용 이미지 카드 (인스타 스토리·카톡에 올리기 좋은 1080x1350)
+function drawCard(title,big,sub,lines){
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,1080,1350);gr.addColorStop(0,'#3182F6');gr.addColorStop(1,'#7B5CF5');g.fillStyle=gr;g.fillRect(0,0,1080,1350);
+  const F='"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  g.fillStyle='rgba(255,255,255,.85)';g.font=`700 44px ${F}`;g.fillText(title,90,180);
+  g.fillStyle='#fff';g.font=`800 260px ${F}`;g.fillText(big,80,470);
+  g.font=`700 52px ${F}`;g.fillText(sub,90,560);
+  g.font=`600 42px ${F}`;lines.slice(0,6).forEach((t,i)=>{g.fillStyle='rgba(255,255,255,.16)';g.beginPath();g.roundRect(80,650+i*104,920,84,24);g.fill();g.fillStyle='#fff';g.fillText(t.length>22?t.slice(0,21)+'…':t,120,705+i*104);});
+  g.fillStyle='rgba(255,255,255,.8)';g.font=`600 36px ${F}`;g.fillText('음식 취향 지도 · yongzu98.github.io/food-taste-map',90,1270);
+  return c;
+}
+async function shareCanvas(c,name,text){
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob){toast('이미지를 만들지 못했어요');return;}
+  const file=new File([blob],name,{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});return;}}catch(e){if(e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('카드 이미지를 내려받았어요');
+}
+function shareBlend(fid){
+  const f=state.friends.find(x=>x.id===fid)||people.find(x=>x.id===fid);if(!f)return;
+  const b=blendOf(f),who=f.nick+(f.curator?'':'님');
+  const lines=[b.tie?`🤝 이어준 집: ${b.tie.me.name}`:b.topCat?`🤝 둘 다 ${b.topCat} 좋아함`:'🤝 아직 같이 간 곳 없음',...b.cand.slice(0,4).map(x=>`${EMO[x.p.cat]||'🍴'} ${x.p.name}`)];
+  shareCanvas(drawCard(`${state.nick||'나'} × ${who}`,`${pct(b.m.score)}%`,'입맛 블렌드',lines),'taste-blend.png',`우리 입맛 ${pct(b.m.score)}% 일치! 너도 해봐 ${location.origin+location.pathname}`);
+}
+let teamSel=[];
+const teamPool=()=>[...state.friends,...neighbors().slice(0,12).map(x=>x.p)];
+const defaultTeam=()=>state.friends.filter(f=>!f.demo).slice(0,4).map(f=>f.id);
+function teamRecs(){ // 팀 전원 기준: 누군가 4점 이상 + 아무도 2점 이하 안 준 곳
+  const members=[{nick:'나',places:state.places,me:true},...teamPool().filter(f=>teamSel.includes(f.id))];
+  const s=state.lunch.spot,groups=[];
+  members.forEach(mb=>mb.places.forEach(p=>{if(s&&dist(s,p)>state.lunch.walk*1.5)return;let g=groups.find(g=>same(g.p,p));if(!g){g={p,votes:[]};groups.push(g);}g.votes.push({who:mb.me?'나':mb.nick,r:rt(p)});}));
+  const prefs=members.map(mb=>catVec(mb.places));
+  return groups.filter(g=>g.votes.some(v=>v.r>=4)&&!g.votes.some(v=>v.r<=2)).map(g=>{
+    const like=prefs.filter(v=>v[CATS.indexOf(g.p.cat)]>0).length;
+    g.score=g.votes.reduce((t,v)=>t+(v.r-3),0)+like/members.length*2;g.like=like;g.n=members.length;return g;
+  }).sort((a,b)=>b.score-a.score).slice(0,10);
+}
+function renderTeam(){
+  const pool=teamPool(),recs=teamRecs(),s=state.lunch.spot;
+  V.innerHTML=`<div class="dhead"><button class="backbtn" data-back>‹ 입맛 이웃</button></div>
+    <h2 class="t3">👥 팀 점심 블렌드</h2><p class="sub">같이 먹을 사람을 고르면, 누군가는 좋아하고 아무도 별로라고 안 한 곳만 골라드려요.${s?` (${esc(s.name)} 근처)`:''}</p>
+    <div class="box" style="padding:8px"><div class="chk" style="font-weight:700"><input type="checkbox" checked disabled> 나</div>
+      ${pool.map(f=>`<label class="chk"><input type="checkbox" data-team="${esc(f.id)}" ${teamSel.includes(f.id)?'checked':''}> ${esc(f.nick)}${f.curator?' <span class="badge web">웹 출처</span>':''}${f.demo?' <span class="badge fr">예시</span>':''}</label>`).join('')||'<p class="sub" style="padding:8px 12px">친구 링크를 추가하거나 입맛 이웃이 생기면 고를 수 있어요.</p>'}</div>
+    <div class="sec">🍽️ 우리 팀 점심 후보<span class="cnt">${recs.length}</span></div>
+    ${recs.length?`<div class="list">${recs.map((g,i)=>`<div class="item" style="cursor:default"><span class="av rank" aria-hidden="true">${i+1}</span><span class="txt"><span class="nm">${esc(g.p.name)}</span>
+      <span class="meta">${EMO[g.p.cat]||''} ${esc(g.p.cat)} · 이 종류 좋아하는 사람 ${g.like}/${g.n}명</span><span class="who">${g.votes.map(v=>`${esc(v.who)} ${'★'.repeat(v.r)}`).join(' · ')}</span></span></div>`).join('')}</div>
+      <button class="btn secondary" data-act="teamshare" style="margin-top:10px">팀 단톡방에 공유할 카드 만들기</button>`
+    :'<p class="sub">아직 후보가 없어요. 같이 먹을 사람을 더 고르거나, 각자 맛집을 더 기록해 보세요.</p>'}`;
+  V.querySelectorAll('[data-team]').forEach(cb=>cb.onchange=()=>{const id=cb.dataset.team;teamSel=cb.checked?[...teamSel,id].slice(0,9):teamSel.filter(x=>x!==id);renderTeam();});
+}
+function shareTeam(){
+  const recs=teamRecs();
+  shareCanvas(drawCard(`우리 팀 ${teamSel.length+1}명`,'점심 TOP',state.lunch.spot?state.lunch.spot.name+' 근처':'팀 점심 블렌드',recs.slice(0,6).map((g,i)=>`${i+1}. ${EMO[g.p.cat]||'🍴'} ${g.p.name}`)),'team-lunch.png','오늘 점심 여기 어때요? 우리 팀 입맛 블렌드 결과');
 }
 
 /* ---------- 상세·수정 (카드/핀을 누르면 바로 열림, 고치면 바로 저장) ---------- */
@@ -972,13 +1077,16 @@ V.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.open)openDetail(d.open);
   else if(d.fopen)openFDetail(d.fopen);
-  else if(d.back!==undefined){if(view.type==='new')clearSearchPin();endPick();view={type:'list'};renderPanel();if(tab==='eat')drawMap(false);}
+  else if(d.back!==undefined){if(view.type==='new')clearSearchPin();endPick();if(view.type==='team'){tab='friend';friend=null;}view={type:'list'};renderPanel();if(tab==='eat')drawMap(false);}
   else if(d.area)goArea(d.area);
   else if(d.catf){catFilter=d.catf;drawMap(false);renderPanel();}
   else if(d.sort){sortBy=d.sort;renderPanel();}
   else if(d.act==='add')startAdd();
   else if(d.act==='friend')setTab('friend');
   else if(d.act==='share')$('#shareBtn').click();
+  else if(d.act==='team'){teamSel=teamSel.length?teamSel:defaultTeam();view={type:'team'};renderPanel();}
+  else if(d.act==='blendshare')shareBlend(d.fid);
+  else if(d.act==='teamshare')shareTeam();
   else if(d.act==='nick')$('#nickBtn').click();
   else if(d.friend)openFriend(d.friend);
   else if(d.flist!==undefined){friend=null;view={type:'list'};drawMap(true);renderAreas();renderPanel();}
@@ -1045,7 +1153,7 @@ function guessRegion(addr){
   return (t[1]||'').replace(/(시|군|구)$/,'');
 }
 function guessCat(k){
-  const rules=[[/카페|디저트|베이커리|제과|아이스크림|떡/,'카페·디저트'],[/술집|호프|요리주점|이자카야|와인|칵테일|포장마차|맥주/,'술집'],
+  const rules=[[/베트남|태국|쌀국수|아시아|인도|커리|동남아/,'아시안'],[/카페|디저트|베이커리|제과|아이스크림|떡/,'카페·디저트'],[/술집|호프|요리주점|이자카야|와인|칵테일|포장마차|맥주/,'술집'],
     [/중식|중국/,'중식'],[/일식|초밥|라멘|돈까스|우동|일본|회/,'일식'],[/분식|떡볶이|김밥/,'분식'],
     [/국밥|해장국|설렁탕|곰탕|감자탕|찌개|탕/,'국밥·탕'],[/육류|고기|삼겹살|갈비|곱창|구이|족발|보쌈|치킨|닭/,'고기'],
     [/양식|이탈리안|피자|햄버거|패스트푸드|프랑스|스테이크|멕시칸|브런치/,'양식'],[/한식|냉면|국수|칼국수|백반|순대/,'한식']];
@@ -1180,13 +1288,47 @@ async function loadPeople(){
   if(pl.error)throw pl.error;
   const nick=Object.fromEntries((pr.data||[]).map(x=>[x.id,x.nick])),by={};
   (pl.data||[]).forEach(r=>{(by[r.user_id]=by[r.user_id]||[]).push({id:'u'+r.id,name:r.name,lat:r.lat,lng:r.lng,region:r.region,cat:r.cat,menu:r.menu,memo:r.memo,rating:r.rating,zone:r.zone});});
-  people=Object.entries(by).map(([uid,places])=>({id:'U'+uid,uid,nick:nick[uid]||'익명',places,cloud:true}));
+  people=[...Object.entries(by).map(([uid,places])=>({id:'U'+uid,uid,nick:nick[uid]||'익명',places,cloud:true})),...curators];
+}
+/* 웹 출처 사용자: 공개 글을 바탕으로 만든 사용자. 좌표는 서버에 저장하지 않고 열 때 카카오로 확인 (못 찾으면 폐업 가능성으로 보고 숨김) */
+let curators=[];
+const CENTER={lat:37.5446,lng:127.0557}; // 성수역
+function geoFind(p){
+  return new Promise(res=>{
+    const key='geo:'+p.name+'|'+p.addr;
+    try{const c=sessionStorage.getItem(key);if(c)return res(JSON.parse(c));}catch(e){}
+    const done=v=>{try{sessionStorage.setItem(key,JSON.stringify(v));}catch(e){}res(v);};
+    const core=norm(p.name).replace(/성수점|성수$/,'');
+    new KS.Places().keywordSearch(p.name,(d,st)=>{
+      const hit=st===KS.Status.OK&&d.find(x=>{const n=norm(x.place_name);return n.includes(core)||core.includes(n);});
+      if(hit)return done({lat:+hit.y,lng:+hit.x});
+      if(!p.addr)return done(null);
+      new KS.Geocoder().addressSearch(p.addr,(r,s2)=>done(s2===KS.Status.OK&&r[0]?{lat:+r[0].y,lng:+r[0].x}:null));
+    },{location:new kakao.maps.LatLng(CENTER.lat,CENTER.lng),radius:5000,size:5});
+  });
+}
+async function loadCurators(){
+  if(!SB||!KS)return;
+  const [cs,ps]=await Promise.all([SB.from('curators').select('id,nick,source_name,source_url,note'),SB.from('curator_places').select('id,curator_id,name,addr,region,cat,menu,memo,rating,rating_basis,source_url')]);
+  if(cs.error||ps.error)return;
+  const out=[];
+  for(const c of cs.data||[]){
+    const places=[];
+    for(const r of (ps.data||[]).filter(x=>x.curator_id===c.id)){
+      const g=await geoFind(r);if(!g)continue;                 // 카카오에서 못 찾은 가게는 제외
+      places.push({id:'c'+r.id,name:r.name,lat:g.lat,lng:g.lng,region:r.region,cat:CATS.includes(r.cat)?r.cat:'기타',menu:r.menu,memo:r.memo,rating:r.rating,rating_basis:r.rating_basis,source_url:r.source_url,addr:r.addr});
+    }
+    if(places.length)out.push({id:'C'+c.id,nick:c.nick,places,cloud:true,curator:c});
+  }
+  curators=out;people=[...people.filter(f=>!f.curator),...curators];
+  if(view.type==='list'||view.type==='team'){if(tab==='eat'||tab==='friend')drawMap(false);renderAreas();renderPanel();}
 }
 async function cloudInit(){
   if(!window.supabase){cloud='error';cloudErr='서버 라이브러리를 불러오지 못했어요';return;}
   cloud='connecting';
   try{
     SB=window.supabase.createClient(SB_URL,SB_KEY);
+    if(KS)loadCurators();else window.addEventListener('ks-ready',()=>loadCurators(),{once:true}); // 웹 출처 사용자는 로그인 없이도 읽을 수 있음
     let {data:{session}}=await SB.auth.getSession();
     if(!session){ // 가입 화면 없이 익명 계정 자동 생성
       const {data,error}=await SB.auth.signInAnonymously();
