@@ -300,7 +300,7 @@ state.places.forEach(p=>{if(!p.rating)p.rating=p.again?4:3;delete p.again;}); //
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}};
 save();
 let friend=null; // {nick, places}
-let tab='mine',view={type:'list'},area='전국',catFilter='전체',sortBy='rating',booted=false;
+let tab='mine',view={type:'list'},area='전체',catFilter='전체',sortBy='rating',booted=false;
 
 /* ---------- 공유 링크 ---------- */
 const pack=p=>[p.name,+p.lat.toFixed(5),+p.lng.toFixed(5),p.region,CATS.indexOf(p.cat),p.menu||'',p.memo||'',rt(p)>=4?1:0,rt(p)];
@@ -335,34 +335,53 @@ function compare(mine,theirs){
   return {shared,placeSim:union?shared.length/union:0,tasteSim:cosine(myVec,catVec(theirs)),recs};
 }
 
-/* ---------- 권역 ---------- */
-const AREAS=[
-  ['서울',[[37.413,126.764],[37.715,127.184]]],['경기',[[36.89,126.38],[38.29,127.86]]],['인천',[[37.33,126.37],[37.70,126.80]]],
-  ['강원',[[37.02,127.09],[38.62,129.37]]],['대전·충청',[[35.98,125.95],[37.25,128.65]]],['광주·전라',[[34.0,125.9],[36.16,127.92]]],
-  ['대구·경북',[[35.57,127.8],[37.1,129.6]]],['부산·경남',[[34.55,127.55],[35.9,129.47]]],['제주',[[33.1,126.1],[33.6,127.0]]]];
-const AREA_B=Object.fromEntries(AREAS);
-function areaFromSido(s){
-  s=String(s||'');
-  const R=[['서울','서울'],['인천','인천'],['경기','경기'],['강원','강원'],['대전','대전·충청'],['세종','대전·충청'],['충','대전·충청'],['광주','광주·전라'],['전','광주·전라'],
-    ['대구','대구·경북'],['경북','대구·경북'],['경상북','대구·경북'],['부산','부산·경남'],['울산','부산·경남'],['경남','부산·경남'],['경상남','부산·경남'],['제주','제주']];
-  const hit=R.find(([k])=>s.startsWith(k));return hit?hit[1]:null;
+/* ---------- 권역 (MVP: 서울·인천·경기 수도권만) ---------- */
+const SUDO=[[36.9,126.35],[38.3,127.85]];          // 지도에서 보여줄 수도권 범위
+const HOME=[[37.4,126.75],[37.7,127.2]];           // 처음 보이는 서울 중심 화면
+const SEOUL_B=[[37.413,126.764],[37.715,127.184]];
+// 서울 25개 구 → 생활권 묶음
+const GU=[['종로구',37.5735,126.979,'종로·용산'],['중구',37.5641,126.9979,'종로·용산'],['용산구',37.5326,126.9905,'종로·용산'],
+  ['성동구',37.5634,127.0369,'성수·건대'],['광진구',37.5385,127.0823,'성수·건대'],['동대문구',37.5744,127.0396,'성수·건대'],['중랑구',37.6066,127.0927,'성수·건대'],
+  ['성북구',37.5894,127.0167,'성수·건대'],['강북구',37.6396,127.0257,'성수·건대'],['도봉구',37.6688,127.0471,'성수·건대'],['노원구',37.6542,127.0568,'성수·건대'],
+  ['은평구',37.6027,126.9291,'홍대·신촌'],['서대문구',37.5791,126.9368,'홍대·신촌'],['마포구',37.5663,126.9019,'홍대·신촌'],
+  ['양천구',37.517,126.8665,'여의도·관악'],['강서구',37.5509,126.8495,'여의도·관악'],['구로구',37.4954,126.8874,'여의도·관악'],['금천구',37.4569,126.8955,'여의도·관악'],
+  ['영등포구',37.5264,126.8962,'여의도·관악'],['동작구',37.5124,126.9393,'여의도·관악'],['관악구',37.4784,126.9516,'여의도·관악'],
+  ['서초구',37.4837,127.0324,'강남·송파'],['강남구',37.5172,127.0473,'강남·송파'],['송파구',37.5145,127.1059,'강남·송파'],['강동구',37.5301,127.1238,'강남·송파']];
+const SEOUL_ZONES=['강남·송파','성수·건대','종로·용산','홍대·신촌','여의도·관악'];
+const ZONES=['전체','서울',...SEOUL_ZONES,'인천','경기 남부','경기 북부'];
+const GG_NORTH=['고양','의정부','남양주','파주','구리','포천','양주','동두천','가평','연천'];
+const zoneBounds=z=>{
+  if(z==='전체')return SUDO;if(z==='서울')return SEOUL_B;
+  if(z==='인천')return [[37.34,126.55],[37.62,126.8]];
+  if(z==='경기 남부')return [[36.95,126.6],[37.55,127.65]];
+  if(z==='경기 북부')return [[37.6,126.7],[38.15,127.5]];
+  const g=GU.filter(x=>x[3]===z);return L.latLngBounds(g.map(x=>[x[1],x[2]])).pad(.35);
+};
+function zoneFromRegion(d1,d2){ // 카카오 주소의 시·도, 시·군·구 → 생활권
+  d1=String(d1||'');d2=String(d2||'');
+  if(d1.startsWith('서울')){const g=GU.find(x=>d2.startsWith(x[0]));return g?g[3]:null;}
+  if(d1.startsWith('인천'))return '인천';
+  if(d1.startsWith('경기'))return GG_NORTH.some(c=>d2.startsWith(c))?'경기 북부':'경기 남부';
+  return d1?'수도권 밖':null;
 }
 const inB=(b,lat,lng)=>lat>=b[0][0]&&lat<=b[1][0]&&lng>=b[0][1]&&lng<=b[1][1];
-function areaByCoord(lat,lng){ // 카카오 확인 전 임시 판정: 광역시 먼저, 그다음 가장 가까운 도
-  for(const n of ['서울','인천','제주'])if(inB(AREA_B[n],lat,lng))return n;
-  let best=null,bd=1e9;
-  AREAS.forEach(([n,b])=>{if(['서울','인천','제주'].includes(n))return;const c=[(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2];const d=(c[0]-lat)**2+(c[1]-lng)**2*.8+(inB(b,lat,lng)?0:4);if(d<bd){bd=d;best=n;}});
-  return best;
+function zoneByCoord(lat,lng){ // 카카오 확인 전 임시 판정
+  if(!inB(SUDO,lat,lng))return '수도권 밖';
+  let best=null,bd=1e9;GU.forEach(g=>{const d=(g[1]-lat)**2+((g[2]-lng)*.8)**2;if(d<bd){bd=d;best=g;}});
+  if(inB(SEOUL_B,lat,lng)&&bd<.0016)return best[3];
+  if(lng<126.79&&lat<37.62)return '인천';
+  return lat>37.62?'경기 북부':'경기 남부';
 }
-const areaOf=p=>p.area||areaByCoord(p.lat,p.lng);
-function refineAreas(){ // 카카오로 정확한 시·도를 확인해 저장
+const zoneOf=p=>p.zone||zoneByCoord(p.lat,p.lng);
+const inZone=(p,z)=>z==='전체'||(z==='서울'?SEOUL_ZONES.includes(zoneOf(p)):zoneOf(p)===z);
+function refineAreas(){ // 카카오로 정확한 구·시를 확인해 생활권 저장
   if(!KS)return;
-  const todo=[...state.places.filter(p=>!p.area).map(p=>[p,true]),...(friend?friend.places.filter(p=>!p.area).map(p=>[p,false]):[])];
+  const todo=[...state.places.filter(p=>!p.zone).map(p=>[p,true]),...(friend?friend.places.filter(p=>!p.zone).map(p=>[p,false]):[])];
   const gc=new KS.Geocoder();let i=0,changed=false;
   const next=()=>{
-    if(i>=todo.length){if(changed){save();}if(view.type==='list'){renderAreas();renderPanel();}return;}
+    if(i>=todo.length){if(changed)save();renderAreas();if(view.type==='list')renderPanel();return;}
     const [p,mine]=todo[i++];
-    gc.coord2RegionCode(p.lng,p.lat,(r,st)=>{if(st===KS.Status.OK&&r[0]){const a=areaFromSido(r[0].region_1depth_name);if(a){p.area=a;if(mine)changed=true;}}setTimeout(next,60);});
+    gc.coord2RegionCode(p.lng,p.lat,(r,st)=>{if(st===KS.Status.OK&&r[0]){const z=zoneFromRegion(r[0].region_1depth_name,r[0].region_2depth_name);if(z){p.zone=z;if(mine)changed=true;}}setTimeout(next,60);});
   };
   next();
 }
@@ -408,27 +427,31 @@ const ColorTiles=L.GridLayer.extend({
     return c;
   }
 });
-const map=L.map('map',{zoomControl:false,minZoom:6,maxZoom:16}).setView([36.35,127.85],7);
+const map=L.map('map',{zoomControl:false,minZoom:8,maxZoom:16,maxBounds:L.latLngBounds(SUDO).pad(.08),maxBoundsViscosity:1}).fitBounds(HOME);
 L.control.zoom({position:'bottomright'}).addTo(map);
 const tile=new ColorTiles({maxZoom:16,attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
-new ResizeObserver(()=>map.invalidateSize()).observe($('#map'));
+new ResizeObserver(()=>{map.invalidateSize();map.setMinZoom(Math.max(8,map.getBoundsZoom(SUDO)));}).observe($('#map')); // 수도권 밖으로는 축소 안 되게
 // 한글 지명 (바탕 지도에 글자가 없어서 직접 표시)
 map.createPane('names').style.zIndex=450;map.getPane('names').style.pointerEvents='none';
-const CITIES=[['서울',37.5665,126.978],['인천',37.4563,126.7052],['수원',37.2636,127.0286],['춘천',37.8813,127.7298],['원주',37.3422,127.9202],['강릉',37.7519,128.8761],['속초',38.207,128.5918],
-  ['청주',36.6424,127.489],['천안',36.8151,127.1139],['세종',36.48,127.289],['대전',36.3504,127.3845],['안동',36.5684,128.7294],['포항',36.019,129.3435],['대구',35.8714,128.6014],
-  ['경주',35.8562,129.2247],['울산',35.5384,129.3114],['부산',35.1796,129.0756],['창원',35.2281,128.6811],['진주',35.18,128.1076],['전주',35.8242,127.148],['광주',35.1595,126.8526],
-  ['목포',34.8118,126.3922],['여수',34.7604,127.6622],['제주',33.4996,126.5312],['서귀포',33.2541,126.56]];
-const HOODS=[['강남',37.4979,127.0276],['홍대',37.5563,126.9236],['성수',37.5446,127.0557],['종로',37.5729,126.9794],['을지로',37.566,126.991],['여의도',37.5219,126.9245],['잠실',37.5133,127.1001],
-  ['이태원',37.5345,126.9946],['신촌',37.5551,126.9368],['연남',37.566,126.9238],['망원',37.556,126.91],['건대',37.5404,127.0692],['압구정',37.5271,127.0286],['사당',37.4766,126.9816],
-  ['노원',37.6542,127.0568],['부평',37.4894,126.7245],['송도',37.3826,126.6566],['분당',37.3595,127.1052],['판교',37.3947,127.1112],['일산',37.6584,126.77],
-  ['해운대',35.1631,129.1636],['서면',35.1577,129.0596],['광안리',35.1532,129.1187],['동성로',35.869,128.596],['둔산',36.3515,127.378],['상무',35.152,126.853]];
+const CITIES=[['서울',37.5665,126.978],['인천',37.4563,126.7052],['수원',37.2636,127.0286],['성남',37.4201,127.1265],['고양',37.6584,126.832],['용인',37.2411,127.1776],
+  ['부천',37.5034,126.766],['안산',37.3219,126.8309],['안양',37.3943,126.9568],['남양주',37.636,127.2165],['화성',37.1995,126.8312],['평택',36.9921,127.1129],['의정부',37.738,127.0337],
+  ['시흥',37.3799,126.8031],['파주',37.76,126.7799],['김포',37.6153,126.7156],['광명',37.4786,126.8646],['광주',37.4292,127.2551],['하남',37.5393,127.2149],['오산',37.1498,127.0772],
+  ['이천',37.2722,127.435],['구리',37.5943,127.1296],['양주',37.7853,127.0458],['포천',37.8949,127.2003],['동두천',37.9036,127.0606],['가평',37.8315,127.5105],['양평',37.4917,127.4875],
+  ['여주',37.2984,127.637],['안성',37.008,127.2797],['군포',37.3617,126.9352],['의왕',37.3448,126.9683],['과천',37.4292,126.9876],['연천',38.0966,127.0749]];
+const HOODS=[['강남역',37.4979,127.0276],['홍대',37.5563,126.9236],['성수',37.5446,127.0557],['익선동',37.5745,126.9895],['을지로',37.566,126.991],['여의도',37.5219,126.9245],['잠실',37.5133,127.1001],
+  ['이태원',37.5345,126.9946],['한남',37.5345,127.0063],['신촌',37.5551,126.9368],['연남',37.566,126.9238],['망원',37.556,126.91],['합정',37.5495,126.9139],['건대',37.5404,127.0692],
+  ['압구정',37.5271,127.0286],['신사',37.5163,127.0204],['삼성',37.5088,127.0631],['사당',37.4766,126.9816],['신림',37.4842,126.9297],['문래',37.5178,126.8946],['서촌',37.5797,126.9706],
+  ['혜화',37.5822,127.0019],['왕십리',37.5612,127.0371],['노원',37.6542,127.0568],['부평',37.4894,126.7245],['송도',37.3826,126.6566],['구월동',37.4486,126.7017],
+  ['분당',37.3595,127.1052],['판교',37.3947,127.1112],['일산',37.6584,126.77],['광교',37.2849,127.0533],['행궁동',37.2829,127.0168],['동탄',37.2006,127.0738]];
+const GUNAMES=GU.map(g=>[g[0],g[1],g[2]]);
 const nameLayer=(list,cls)=>L.layerGroup(list.map(([n,lat,lng])=>L.marker([lat,lng],{pane:'names',interactive:false,keyboard:false,
   icon:L.divIcon({className:'',html:`<span class="rname ${cls}">${n}</span>`,iconSize:[0,0]})})));
-const cityNames=nameLayer(CITIES,'city'),hoodNames=nameLayer(HOODS,'hood');
+const cityNames=nameLayer(CITIES,'city'),guNames=nameLayer(GUNAMES,'hood'),hoodNames=nameLayer(HOODS,'hood');
 function syncZoom(){
   const z=map.getZoom();
-  (z<=11?map.addLayer:map.removeLayer).call(map,cityNames);
-  (z>=11?map.addLayer:map.removeLayer).call(map,hoodNames);
+  (z<=10?map.addLayer:map.removeLayer).call(map,cityNames);   // 멀리: 서울·수원 같은 시
+  (z===11?map.addLayer:map.removeLayer).call(map,guNames);    // 중간: 서울 구 이름
+  (z>=12?map.addLayer:map.removeLayer).call(map,hoodNames);   // 가까이: 성수·홍대 같은 동네
   $('#map').classList.toggle('labels',z>=13); // 가까이 보면 핀 아래 가게 이름
 }
 map.on('zoomend',()=>{syncZoom();markSelected();});syncZoom();
@@ -449,10 +472,10 @@ cluster.on('animationend',markSelected);
 
 // 지도 위쪽(검색창 근처)에 있으면 설명을 아래로 띄워 가려지지 않게
 const tipDir=(ll,tt,up)=>{const below=map.latLngToContainerPoint(ll).y<230;tt.options.direction=below?'bottom':'top';tt.options.offset=below?[0,up]:[0,0];};
-const KOREA=L.latLngBounds([33.1,125.0],[38.6,130.0]);
-const viewKorea=()=>map.fitBounds(KOREA,{padding:[10,10],animate:booted});
+const viewHome=()=>map.fitBounds(HOME,{padding:[10,10],animate:booted});
 function fitPts(pts){
-  if(!pts.length){viewKorea();return;}
+  pts=pts.filter(p=>inB(SUDO,p.lat,p.lng));
+  if(!pts.length){viewHome();return;}
   if(pts.length===1){map.setView([pts[0].lat,pts[0].lng],14,{animate:booted});return;}
   map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])),{paddingTopLeft:[40,120],paddingBottomRight:[40,70],maxZoom:15,animate:booted});
 }
@@ -485,7 +508,7 @@ function drawMap(fit){
   $('#legend').innerHTML=tab==='friend'&&friend
     ?'<span><i style="background:var(--purple)"></i>친구 맛집</span><span><i style="background:var(--green)"></i>둘 다 간 곳</span>'
     :'<span><i style="background:var(--red)"></i>인생 맛집</span><span><i style="background:var(--blue)"></i>또 갈 집</span><span><i style="background:var(--g500)"></i>괜찮아요</span>';
-  if(fit==='korea')viewKorea();else if(fit)fitPts(lastPts);
+  if(fit==='home')viewHome();else if(fit)fitPts(lastPts);
   markSelected();
 }
 function markSelected(){
@@ -523,13 +546,15 @@ function showSearchPin(lat,lng,name){
 /* ---------- 권역 버튼 ---------- */
 function renderAreas(){
   const src=tab==='friend'&&friend?friend.places:state.places;
-  const cnt={};src.forEach(p=>{const a=areaOf(p);cnt[a]=(cnt[a]||0)+1;});
-  $('#areas').innerHTML=['전국',...AREAS.map(a=>a[0])].map(n=>
-    `<button class="area" data-area="${n}" aria-pressed="${n===area}">${n}${n!=='전국'&&cnt[n]?`<span class="n">${cnt[n]}</span>`:''}</button>`).join('');
+  const cnt={};ZONES.forEach(z=>cnt[z]=src.filter(p=>inZone(p,z)).length);
+  const out=src.filter(p=>zoneOf(p)==='수도권 밖').length;cnt['수도권 밖']=out;
+  $('#areas').innerHTML=[...ZONES,...(out?['수도권 밖']:[])].map(n=>
+    `<button class="area" data-area="${n}" aria-pressed="${n===area}">${n}${n!=='전체'&&cnt[n]?`<span class="n">${cnt[n]}</span>`:''}</button>`).join('');
 }
 function goArea(n){
   area=n;
-  if(n==='전국')viewKorea();else map.fitBounds(AREA_B[n],{padding:[20,20],paddingTopLeft:[20,110],animate:booted});
+  if(n==='수도권 밖'){/* 지도 범위 밖: 목록으로만 보여줌 */}
+  else map.fitBounds(zoneBounds(n),{paddingTopLeft:[20,110],paddingBottomRight:[20,20],animate:booted});
   view={type:'list'};clearSearchPin();renderAreas();renderPanel();
 }
 $('#areas').onclick=e=>{const b=e.target.closest('[data-area]');if(b)goArea(b.dataset.area);};
@@ -580,18 +605,18 @@ function renderMine(){
       <div class="note">친구가 보낸 지도 링크가 있나요? <button class="link" data-act="friend">친구와 비교하기</button></div>`;
     return;
   }
-  const inArea=all.filter(p=>area==='전국'||areaOf(p)===area);
+  const inArea=all.filter(p=>area==='수도권 밖'?zoneOf(p)===area:inZone(p,area));
   if(catFilter!=='전체'&&!inArea.some(p=>p.cat===catFilter))catFilter='전체';
   const list=sortList(inArea.filter(catOk));
   const n5=inArea.filter(p=>rt(p)>=5).length,n4=inArea.filter(p=>rt(p)===4).length;
   let body='';
-  if(!inArea.length)body=`<div class="hero"><div class="emo">📍</div><b>${esc(area)}에는 아직 기록이 없어요</b><p>검색창에서 ${esc(area)} 맛집을 찾아 추가해 보세요.</p><button class="btn grey" data-area="전국">전국 보기</button></div>`;
+  if(!inArea.length)body=`<div class="hero"><div class="emo">📍</div><b>${esc(area)}에는 아직 기록이 없어요</b><p>검색창에서 ${esc(area)} 맛집을 찾아 추가해 보세요.</p><button class="btn grey" data-area="전체">전체 보기</button></div>`;
   else if(sortBy==='rating'){
     const groups=[['🏆 인생 맛집',list.filter(p=>rt(p)>=5)],['👍 또 갈 집',list.filter(p=>rt(p)===4)],['🙂 괜찮았던 곳',list.filter(p=>rt(p)<=3)]];
     body=groups.filter(g=>g[1].length).map(([t,l])=>`<div class="sec">${t}<span class="cnt">${l.length}</span></div><div class="list">${l.map(p=>item(p,'mine')).join('')}</div>`).join('');
   }else body=`<div class="list" style="margin-top:8px">${list.map(p=>item(p,'mine')).join('')}</div>`;
-  V.innerHTML=`<h2 class="t3">${area==='전국'?who+' 맛집 지도':esc(area)+' 맛집'}</h2>
-    <p class="sub">${area==='전국'?`전국 ${all.length}곳을 기록했어요`:`${inArea.length}곳 · <button class="link" data-area="전국">전국 보기</button>`}</p>
+  V.innerHTML=`<h2 class="t3">${area==='전체'?who+' 맛집 지도':esc(area)+' 맛집'}</h2>
+    <p class="sub">${area==='전체'?`${all.length}곳을 기록했어요`:`${inArea.length}곳 · <button class="link" data-area="전체">전체 보기</button>`}${area==='수도권 밖'?'<br>지금은 서울·인천·경기만 지도로 보여드려요. 기록은 그대로 남아 있어요.':''}</p>
     ${inArea.length?`<div class="stats"><div class="stat best"><b>${n5}</b><span>인생 맛집</span></div><div class="stat good"><b>${n4}</b><span>또 갈 집</span></div><div class="stat"><b>${inArea.length}</b><span>전체</span></div></div>
     ${catChips(inArea)}<div class="toolbar"><span class="sub" style="margin:0">카드를 누르면 바로 수정할 수 있어요</span>${sortSeg()}</div>`:''}${body}`;
 }
@@ -603,7 +628,7 @@ function renderFriend(){
     return;
   }
   const c=compare(state.places,friend.places),pct=x=>Math.round(x*100);
-  const fl=friend.places.filter(p=>(area==='전국'||areaOf(p)===area)&&catOk(p));
+  const fl=friend.places.filter(p=>(area==='수도권 밖'?zoneOf(p)===area:inZone(p,area))&&catOk(p));
   const mode=p=>state.places.some(m=>same(m,p))?'both':'fr';
   V.innerHTML=`<h2 class="t3">${esc(friend.nick)}님의 맛집 지도</h2><p class="sub">${friend.places.length}곳 · 인생 맛집 ${friend.places.filter(p=>rt(p)>=5).length}곳</p>
     ${state.places.length?`<div class="stats"><div class="stat"><b>${c.shared.length}곳</b><span>둘 다 간 곳</span></div><div class="stat"><b>${pct(c.placeSim)}%</b><span>맛집 겹침</span></div><div class="stat good"><b>${pct(c.tasteSim)}%</b><span>취향 일치</span></div></div>
@@ -611,7 +636,7 @@ function renderFriend(){
       <div class="sec">✨ 아직 안 가본 추천<span class="cnt">${c.recs.length}</span></div>
       <div class="list">${c.recs.slice(0,5).map(r=>item(r.p,'fr')).join('')||'<p class="sub" style="padding:0 12px">친구 맛집은 이미 다 가봤어요!</p>'}</div>`
     :`<div class="note">내 지도에 맛집을 몇 곳 기록하면 ${esc(friend.nick)}님과 취향이 얼마나 비슷한지 알려드려요.</div>`}
-    <div class="sec">${area==='전국'?'전체 기록':esc(area)+' 기록'}<span class="cnt">${fl.length}</span></div>${catChips(friend.places.filter(p=>area==='전국'||areaOf(p)===area))}
+    <div class="sec">${area==='전체'?'전체 기록':esc(area)+' 기록'}<span class="cnt">${fl.length}</span></div>${catChips(friend.places.filter(p=>area==='수도권 밖'?zoneOf(p)===area:inZone(p,area)))}
     <div class="list">${sortList(fl).map(p=>item(p,mode(p))).join('')}</div>
     <button class="btn ghost" id="closeFriend" style="margin-top:14px">친구 지도 닫기</button>${loader}`;
 }
@@ -674,7 +699,7 @@ function renderDetail(){
 }
 function newDraft(o){
   const d={name:'',lat:null,lng:null,region:'',cat:'한식',menu:'',memo:'',rating:0,...o};
-  if(d.lat!=null&&!d.area)d.area=areaByCoord(d.lat,d.lng);
+  if(d.lat!=null&&!d.zone)d.zone=zoneByCoord(d.lat,d.lng);
   return d;
 }
 function fillFromCoord(d){ // 지도에서 찍은 위치면 카카오로 동네·시도 채우기
@@ -682,7 +707,7 @@ function fillFromCoord(d){ // 지도에서 찍은 위치면 카카오로 동네�
   new KS.Geocoder().coord2RegionCode(d.lng,d.lat,(r,st)=>{
     if(st!==KS.Status.OK||!r[0])return;
     const h=r.find(x=>x.region_type==='H')||r[0];
-    const a=areaFromSido(h.region_1depth_name);if(a)d.area=a;
+    const z=zoneFromRegion(h.region_1depth_name,h.region_2depth_name);if(z)d.zone=z;
     if(!d.region){d.region=guessRegion(`${h.region_1depth_name} ${h.region_2depth_name} ${h.region_3depth_name}`);const el=$('#dRegion');if(el&&!el.value)el.value=d.region;}
   });
 }
@@ -700,7 +725,7 @@ function renderNew(){
   $('#dAdd').onclick=()=>{
     const miss=!d.name.trim()?'가게 이름을 적어주세요':!d.rating?'별점을 눌러주세요':d.lat==null?'지도에서 위치를 찍어주세요':'';
     const err=$('#dErr');if(miss){err.textContent=miss;err.hidden=false;return;}
-    const rec={id:'p'+Date.now().toString(36),name:d.name.trim(),lat:d.lat,lng:d.lng,region:d.region.trim()||d.area||'기타',cat:d.cat,menu:d.menu.trim(),memo:d.memo.trim(),rating:d.rating,area:d.area||areaByCoord(d.lat,d.lng)};
+    const rec={id:'p'+Date.now().toString(36),name:d.name.trim(),lat:d.lat,lng:d.lng,region:d.region.trim()||d.zone||'기타',cat:d.cat,menu:d.menu.trim(),memo:d.memo.trim(),rating:d.rating,zone:d.zone||zoneByCoord(d.lat,d.lng)};
     state.places.push(rec);save();clearSearchPin();
     view={type:'detail',id:rec.id};drawMap(false);renderAreas();renderPanel();focusPlace(rec.id);
     toast(`${rec.name}을(를) 내 지도에 추가했어요`);
@@ -717,7 +742,7 @@ function renderFDetail(){
     <dl class="info"><dt>종류</dt><dd>${EMO[p.cat]||''} ${esc(p.cat)}</dd><dt>동네</dt><dd>${esc(p.region)}</dd>${p.menu?`<dt>대표 메뉴</dt><dd>${esc(p.menu)}</dd>`:''}${p.memo?`<dt>메모</dt><dd>${esc(p.memo)}</dd>`:''}</dl>
     ${mine?`<div class="note">이미 내 지도에 있는 곳이에요. 내 별점: ${stars(rt(mine))}</div><button class="btn grey lg" style="margin-top:10px" data-open="${esc(mine.id)}">내 기록 보기</button>`
       :`<button class="btn primary lg" id="takeBtn">내 지도에 담기</button>`}`;
-  $('#takeBtn')?.addEventListener('click',()=>openNew(newDraft({name:p.name,lat:p.lat,lng:p.lng,region:p.region,cat:p.cat,menu:p.menu,memo:(p.memo?p.memo+' ':'')+`(${friend.nick}님 추천)`,area:p.area})));
+  $('#takeBtn')?.addEventListener('click',()=>openNew(newDraft({name:p.name,lat:p.lat,lng:p.lng,region:p.region,cat:p.cat,menu:p.menu,memo:(p.memo?p.memo+' ':'')+`(${friend.nick}님 추천)`,zone:p.zone})));
   loadAddr(p.lat,p.lng);
 }
 function showPanel(){if(window.innerWidth<=820)$('.panel').scrollIntoView({behavior:'smooth'});}
@@ -734,11 +759,11 @@ V.addEventListener('click',async e=>{
   else if(d.act==='add')startAdd();
   else if(d.act==='friend')setTab('friend');
   else if(t.id==='demoBtn'){friend=demoFriend();tab='mine';setTab('friend');drawMap(true);refineAreas();}
-  else if(t.id==='closeFriend'){friend=null;history.replaceState(null,'',location.pathname);area='전국';tab='mine';setTab('friend');drawMap('korea');}
+  else if(t.id==='closeFriend'){friend=null;history.replaceState(null,'',location.pathname);area='전체';tab='mine';setTab('friend');drawMap('home');}
   else if(t.id==='linkBtn'){
     const val=$('#linkIn').value.trim(),code=(val.split('#m=')[1]||'').trim();
     if(!code){$('#linkMsg').textContent='링크에서 지도 정보를 찾지 못했어요. 친구가 보낸 링크 전체를 붙여넣어 주세요.';return;}
-    try{friend=await decodeMap(code);area='전국';tab='mine';setTab('friend');drawMap(true);refineAreas();}catch(err){$('#linkMsg').textContent='링크가 손상된 것 같아요. 다시 받아주세요.';}
+    try{friend=await decodeMap(code);area='전체';tab='mine';setTab('friend');drawMap(true);refineAreas();}catch(err){$('#linkMsg').textContent='링크가 손상된 것 같아요. 다시 받아주세요.';}
   }
 });
 // 목록 카드에 마우스를 올리면 지도 핀 설명도 함께 보여줌
@@ -760,10 +785,10 @@ map.on('click',e=>{
   const lat=e.latlng.lat,lng=e.latlng.lng,mode=pick;endPick();
   if(mode==='move'&&view.type==='detail'){
     const p=state.places.find(x=>x.id===view.id);if(!p)return;
-    p.lat=lat;p.lng=lng;delete p.area;p.area=areaByCoord(lat,lng);save();drawMap(false);renderPanel();
+    p.lat=lat;p.lng=lng;delete p.area;p.zone=zoneByCoord(lat,lng);save();drawMap(false);renderPanel();
     fillFromCoord(p);setTimeout(()=>{save();renderAreas();},800);toast('위치를 옮겼어요');
   }else if(mode==='move'&&view.type==='new'){
-    const d=view.draft;d.lat=lat;d.lng=lng;d.area=areaByCoord(lat,lng);fillFromCoord(d);renderPanel();showSearchPin(lat,lng,d.name);
+    const d=view.draft;d.lat=lat;d.lng=lng;d.zone=zoneByCoord(lat,lng);fillFromCoord(d);renderPanel();showSearchPin(lat,lng,d.name);
   }else{
     const d=newDraft({lat,lng});fillFromCoord(d);openNew(d);
   }
@@ -822,13 +847,13 @@ function acQuery(pickFirst){
     }).filter(r=>!(r.saved&&mine.some(m=>m.id===r.savedP.id))):[];
     acItems=[...mine,...res];acDoneQ=q;acRender(q,false);
     if(pickFirst&&acItems.length)acPick(acItems[0]);
-  },{size:8});
+  },{size:8,rect:`${SUDO[0][1]},${SUDO[0][0]},${SUDO[1][1]},${SUDO[1][0]}`}); // 수도권 안에서만 검색
 }
 function acPick(it){
   acClose();qIn.value='';qIn.blur();endPick();
   if(it.kind==='saved')openDetail(it.id);
   else if(it.savedP)openDetail(it.savedP.id);
-  else openNew(newDraft({name:it.name,lat:it.lat,lng:it.lng,cat:guessCat(it.kcat),region:guessRegion(it.jibun||it.addr),area:areaFromSido((it.jibun||it.addr).split(' ')[0])}));
+  else openNew(newDraft({name:it.name,lat:it.lat,lng:it.lng,cat:guessCat(it.kcat),region:guessRegion(it.jibun||it.addr),zone:zoneFromRegion(...(it.jibun||it.addr).split(' '))}));
 }
 qIn.addEventListener('input',()=>{clearTimeout(acTimer);acTimer=setTimeout(()=>acQuery(false),200);});
 qIn.addEventListener('focus',()=>{if(qIn.value.trim())acRender(qIn.value.trim(),false);});
@@ -876,10 +901,12 @@ function demoFriend(){
     P('(예시) 성수 골목 국밥',37.5446,127.0557,'성수','국밥·탕','순대국','예시 데이터예요. 실제 가게가 아니에요',5),
     P('(예시) 성수 라멘집',37.5426,127.0563,'성수','일식','돈코츠 라멘','예시 데이터예요',4),
     P('(예시) 연남 파스타',37.566,126.9238,'연남','양식','봉골레','예시 데이터예요',3),
+    P('(예시) 을지로 노가리',37.5663,126.9911,'을지로','술집','노가리','예시 데이터예요',5),
+    P('(예시) 강남 스시',37.4985,127.0283,'강남','일식','오마카세','예시 데이터예요',4),
     P('(예시) 부평 짬뽕',37.4894,126.7245,'부평','중식','차돌짬뽕','예시 데이터예요',4),
-    P('(예시) 해운대 밀면',35.1631,129.1636,'해운대','한식','물밀면','예시 데이터예요',5),
-    P('(예시) 전주 비빔밥',35.8151,127.153,'전주','한식','육회비빔밥','예시 데이터예요',4),
-    P('(예시) 제주 고기국수',33.4996,126.5312,'제주','한식','고기국수','예시 데이터예요',5)
+    P('(예시) 판교 브런치',37.3947,127.1112,'판교','양식','에그베네딕트','예시 데이터예요',3),
+    P('(예시) 수원 왕갈비',37.2829,127.0168,'행궁동','고기','왕갈비','예시 데이터예요',5),
+    P('(예시) 일산 칼국수',37.6584,126.77,'일산','한식','바지락칼국수','예시 데이터예요',4)
   ]};
 }
 
@@ -888,7 +915,7 @@ async function boot(){
   updNick();
   const code=(location.hash.split('#m=')[1]||'').trim();
   if(code){try{friend=await decodeMap(code);tab='friend';view={type:'list'};drawMap(true);renderAreas();renderPanel();booted=true;refineAreas();return;}catch(e){}}
-  tab='mine';view={type:'list'};drawMap('korea');renderAreas();renderPanel();booted=true;refineAreas();
+  tab='mine';view={type:'list'};drawMap(state.places.some(p=>inB(SUDO,p.lat,p.lng))?true:'home');renderAreas();renderPanel();booted=true;refineAreas();
 }
 window.addEventListener('hashchange',boot);
 boot();
