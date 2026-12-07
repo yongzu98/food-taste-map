@@ -273,7 +273,7 @@ dialog::backdrop{background:rgba(0,23,51,.4)}
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" id="tabEat" aria-selected="true">오늘 뭐 먹지</button>
         <button class="tab" role="tab" id="tabMine" aria-selected="false">내 지도</button>
-        <button class="tab" role="tab" id="tabFriend" aria-selected="false">친구</button>
+        <button class="tab" role="tab" id="tabFriend" aria-selected="false">입맛 이웃</button>
       </div>
       <div class="view" id="view"></div>
     </section>
@@ -286,6 +286,7 @@ dialog::backdrop{background:rgba(0,23,51,.4)}
   <h2>닉네임을 정해주세요</h2>
   <p>친구에게 공유할 때 "OO님의 맛집 지도"로 보여요.</p>
   <input class="inp" id="nickIn" maxlength="16" required placeholder="예: 용주">
+  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:14px;color:var(--g700);line-height:1.45"><input type="checkbox" id="pubIn" style="width:18px;height:18px;margin-top:1px;flex:none"> 내 맛집 기록을 닉네임과 함께 공개해서, 입맛이 비슷한 다른 사람에게 추천되게 할게요</label>
   <div class="foot"><button type="button" class="btn grey" id="nickCancel">취소</button><button class="btn primary">저장</button></div>
 </form></dialog>
 
@@ -304,6 +305,8 @@ dialog::backdrop{background:rgba(0,23,51,.4)}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<!-- 공용 서버(Supabase): 가입 없이 익명 계정으로 기록을 모아 입맛 맞는 사람을 찾음 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- 카카오는 장소 검색·주소 확인에만 사용. JavaScript 키는 등록된 도메인에서만 동작 -->
 <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=0a7738b5ec52024ba57c49c382f355dd&libraries=services&autoload=false"></script>
 <script>
@@ -547,7 +550,7 @@ function drawMap(fit){
     recCache=lunchRecs();
     items=recCache.slice(0,20).map((g,i)=>({p:{...g.p,id:'rec'+i},cls:g.mine?tier(g.mine):'fr',num:i+1,g}));
   }else if(tab==='friend'){
-    const fs=friend?[friend]:state.friends;
+    const fs=friend?[friend]:[...state.friends,...neighbors().slice(0,10).map(x=>x.p)];
     items=fs.flatMap(f=>f.places.filter(catOk).map(p=>({p,who:f.nick,cls:state.places.some(m=>same(m,p))?'both':'fr'})));
   }else items=state.places.filter(catOk).map(p=>({p,cls:tier(p)}));
   items.forEach(({p,cls,who,num,g})=>{
@@ -603,7 +606,7 @@ function showSearchPin(lat,lng,name){
 
 /* ---------- 권역 버튼 ---------- */
 function renderAreas(){
-  const src=tab==='friend'?(friend?friend.places:state.friends.flatMap(f=>f.places)):state.places;
+  const src=tab==='friend'?(friend?friend.places:[...state.friends,...neighbors().slice(0,10).map(x=>x.p)].flatMap(f=>f.places)):state.places;
   const cnt={};ZONES.forEach(z=>cnt[z]=src.filter(p=>inZone(p,z)).length);
   const out=src.filter(p=>zoneOf(p)==='수도권 밖').length;cnt['수도권 밖']=out;
   $('#areas').innerHTML=[...ZONES,...(out?['수도권 밖']:[])].map(n=>
@@ -693,7 +696,7 @@ function renderFriend(){
   const c=compare(state.places,friend.places),m=fMatch(friend);
   const fl=friend.places.filter(p=>(area==='수도권 밖'?zoneOf(p)===area:inZone(p,area))&&catOk(p));
   const mode=p=>state.places.some(m=>same(m,p))?'both':'fr';
-  V.innerHTML=`<div class="dhead"><button class="backbtn" data-flist>‹ 친구 목록</button></div><h2 class="t3">${esc(friend.nick)}님의 맛집 지도</h2><p class="sub">${friend.places.length}곳 · 인생 맛집 ${friend.places.filter(p=>rt(p)>=5).length}곳</p>
+  V.innerHTML=`<div class="dhead"><button class="backbtn" data-flist>‹ 입맛 이웃</button></div><h2 class="t3">${esc(friend.nick)}님의 맛집 지도</h2><p class="sub">${friend.places.length}곳 · 인생 맛집 ${friend.places.filter(p=>rt(p)>=5).length}곳</p>
     ${state.places.length?`<div class="stats"><div class="stat good"><b>${pct(m.score)}%</b><span>입맛 일치</span></div><div class="stat"><b>${m.shared}곳</b><span>둘 다 간 곳</span></div><div class="stat"><b>${m.agree==null?'-':pct(m.agree)+'%'}</b><span>별점 비슷함</span></div></div>
       <div class="bar" aria-hidden="true"><i style="width:${pct(m.score)}%"></i></div>
       <p class="sub" style="margin-top:0">${m.shared?'같이 간 곳의 별점이 비슷할수록, 좋아하는 음식 종류가 비슷할수록 높아져요.':'같이 간 곳이 생기면 별점까지 비교해서 더 정확해져요.'}</p>
@@ -702,19 +705,29 @@ function renderFriend(){
     :`<div class="note">내 지도에 맛집을 몇 곳 기록하면 ${esc(friend.nick)}님과 취향이 얼마나 비슷한지 알려드려요.</div>`}
     <div class="sec">${area==='전체'?'전체 기록':esc(area)+' 기록'}<span class="cnt">${fl.length}</span></div>${catChips(friend.places.filter(p=>area==='수도권 밖'?zoneOf(p)===area:inZone(p,area)))}
     <div class="list">${sortList(fl).map(p=>item(p,mode(p))).join('')}</div>
-    <button class="btn danger" data-delfriend="${esc(friend.id)}" style="margin-top:14px">이 친구 지도 삭제</button>`;
+    ${friend.cloud?'':`<button class="btn danger" data-delfriend="${esc(friend.id)}" style="margin-top:14px">이 친구 지도 삭제</button>`}`;
 }
+const NEED=5; // 이 개수 이상 기록하면 입맛 이웃을 찾아줌
 function renderFriends(){
   const loader=`<label class="fl" for="linkIn">친구 지도 링크 추가</label><div class="sharebox"><input class="inp" id="linkIn" placeholder="친구에게 받은 링크를 붙여넣으세요"><button class="btn secondary" id="linkBtn">추가</button></div><p class="err" id="linkMsg"></p>`;
-  const list=state.friends.map(f=>({f,m:fMatch(f)})).sort((a,b)=>(b.m.score??-1)-(a.m.score??-1));
-  V.innerHTML=`<h2 class="t3">친구</h2><p class="sub">친구 지도를 모아두면 입맛이 비슷한 사람의 추천부터 보여줘요. 가입 없이 링크만 있으면 돼요.</p>
-    ${list.length?`<div class="list" style="margin-top:14px">${list.map(({f,m})=>`<button class="item" data-friend="${esc(f.id)}"><span class="av fr letter" aria-hidden="true">${esc((f.nick||'?')[0])}</span>
-      <span class="txt"><span class="nm">${esc(f.nick)}님${f.demo?'<span class="badge fr">예시</span>':''}</span>
-      <span class="meta">${m.score==null?'입맛 비교 전':`입맛 <b style="color:var(--purple)">${pct(m.score)}%</b> 일치`} · 맛집 ${f.places.length}곳${m.shared?` · 같이 간 곳 ${m.shared}`:''}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`
-    :`<div class="hero"><div class="emo">🤝</div><b>아직 저장한 친구 지도가 없어요</b><p>친구에게 이 사이트에서 맛집을 기록하고<br>'지도 공유' 링크를 보내달라고 해보세요.</p></div>`}
-    ${state.friends.some(f=>f.demo)?'':'<button class="btn secondary" id="demoBtn" style="margin-top:12px">예시 친구 지도 담아보기</button>'}
+  const row=(f,m,tag)=>`<button class="item" data-friend="${esc(f.id)}"><span class="av fr letter" aria-hidden="true">${esc((f.nick||'?')[0])}</span>
+      <span class="txt"><span class="nm">${esc(f.nick)}님${tag||''}</span>
+      <span class="meta">${m.score==null?'입맛 비교 전':`입맛 <b style="color:var(--purple)">${pct(m.score)}%</b> 일치`}${m.shared?` · 같이 간 곳 ${m.shared}`:''} · 맛집 ${f.places.length}곳 · 인생 맛집 ${f.places.filter(p=>rt(p)>=5).length}</span></span><span class="chev" aria-hidden="true">›</span></button>`;
+  const n=state.places.length,nb=neighbors().slice(0,10);
+  let top='';
+  if(n<NEED)top=`<div class="box"><b>맛집을 ${NEED}곳 이상 기록하면 입맛 맞는 사람을 찾아드려요</b>
+      <div class="bar" style="margin:10px 0 6px"><i style="width:${n/NEED*100}%"></i></div><p class="sub" style="margin:0">지금 ${n}곳 · ${NEED-n}곳 더 기록해 주세요. 같은 가게에 비슷한 별점을 준 사람일수록 입맛이 맞는다고 봐요.</p>
+      <button class="btn primary" data-act="add" style="margin-top:12px">맛집 기록하기</button></div>`;
+  else if(cloud!=='on')top=`<div class="note">${cloud==='connecting'?'서버에 연결하는 중이에요…':'서버에 연결하지 못해서 지금은 링크로 받은 친구만 비교할 수 있어요.'}${cloudErr?`<br><span class="sub">(${esc(cloudErr)})</span>`:''}</div>`;
+  else if(!nb.length)top=`<div class="hero"><div class="emo">🌱</div><b>아직 비교할 사람이 없어요</b><p>사용자가 늘면 자동으로 입맛 맞는 사람을 찾아드려요.<br>친구에게 사이트를 알려주세요.</p><button class="btn secondary" data-act="share">내 지도 공유하기</button></div>`;
+  else top=`<div class="list" style="margin-top:10px">${nb.map(({p,m},i)=>row(p,m,i<3?'<span class="badge best">TOP '+(i+1)+'</span>':'')).join('')}</div>`;
+  const fl=state.friends.map(f=>({f,m:fMatch(f)})).sort((a,b)=>(b.m.score??-1)-(a.m.score??-1));
+  V.innerHTML=`<h2 class="t3">나와 입맛 맞는 사람</h2><p class="sub">내 지도를 바탕으로, 같은 가게에 비슷한 별점을 주고 좋아하는 음식 종류가 비슷한 사람을 찾아요.</p>${top}
+    <div class="sec">🔗 링크로 받은 친구<span class="cnt">${fl.length}</span></div>
+    ${fl.length?`<div class="list">${fl.map(({f,m})=>row(f,m,f.demo?'<span class="badge fr">예시</span>':'')).join('')}</div>`:'<p class="sub">친구에게 받은 지도 링크를 붙여넣으면 여기에 모여요.</p>'}
+    ${state.friends.some(f=>f.demo)?'':'<button class="btn grey" id="demoBtn" style="margin-top:10px">예시 친구 지도 담아보기</button>'}
     ${loader}
-    <div class="note">내 지도도 공유해 주세요. 위쪽 <b>지도 공유</b> 버튼으로 링크를 만들 수 있어요.</div>`;
+    <div class="note">${state.isPublic===false?'내 기록은 <b>비공개</b>예요. 다른 사람의 추천에 쓰이지 않아요.':'내 기록은 닉네임과 함께 <b>공개</b>돼서 다른 사람의 입맛 매칭에 쓰여요.'} <button class="link" data-act="nick">설정 바꾸기</button></div>`;
 }
 function addFriend(f){ // 같은 닉네임이면 최신 링크로 교체
   f.id=f.id||'F'+Date.now().toString(36);
@@ -722,7 +735,7 @@ function addFriend(f){ // 같은 닉네임이면 최신 링크로 교체
   if(i>=0){f.id=state.friends[i].id;state.friends[i]=f;}else state.friends.push(f);
   save();return f;
 }
-function openFriend(id){friend=state.friends.find(f=>f.id===id)||null;tab='friend';view={type:'list'};drawMap(true);renderAreas();renderPanel();}
+function openFriend(id){friend=state.friends.find(f=>f.id===id)||people.find(f=>f.id===id)||null;tab='friend';view={type:'list'};drawMap(true);renderAreas();renderPanel();}
 
 /* ---------- 오늘 뭐 먹지: 기준 위치 근처에서, 입맛 맞는 사람이 좋다고 한 곳 ---------- */
 const WALK=[[400,'5분'],[800,'10분'],[1200,'15분']];
@@ -740,7 +753,7 @@ function lunchRecs(){
   const groups=[];
   const add=(p,e)=>{let g=groups.find(g=>same(g.p,p));if(!g){g={p,ends:[]};groups.push(g);}g.ends.push(e);};
   state.places.filter(near).forEach(p=>add(p,{who:'나',r:rt(p),memo:p.memo,menu:p.menu,w:1.2,me:true,id:p.id}));
-  state.friends.forEach(f=>{const m=fMatch(f);f.places.filter(near).forEach(p=>add(p,{who:f.nick,r:rt(p),memo:p.memo,menu:p.menu,w:m.score??.5,pct:m.score,fid:f.id,demo:f.demo}));});
+  recSources().forEach(f=>{const m=fMatch(f);f.places.filter(near).forEach(p=>add(p,{who:f.nick,r:rt(p),memo:p.memo,menu:p.menu,w:m.score??.5,pct:m.score,fid:f.id,demo:f.demo,cloud:f.cloud}));});
   return groups.map(g=>{
     const me=g.ends.find(e=>e.me);
     if(me&&me.r<=2)return null;                       // 내가 별로라고 한 곳은 다시 추천하지 않음
@@ -894,12 +907,12 @@ function renderDetail(){
   const flash=()=>{const s=$('#dSaved');if(s){s.textContent='저장했어요 ✓';s.classList.add('ok');}};
   wireForm(p,instant=>{
     clearTimeout(editTimer);
-    const commit=()=>{if(!p.name.trim())return;p.name=p.name.trim();p.region=p.region.trim();save();drawMap(false);renderAreas();flash();};
+    const commit=()=>{if(!p.name.trim())return;p.name=p.name.trim();p.region=p.region.trim();save();cloudSave(p);drawMap(false);renderAreas();flash();};
     if(instant)commit();else editTimer=setTimeout(commit,450);
   });
   $('#dDel').onclick=async()=>{
     if(await ask('이 맛집을 삭제할까요?',`"${p.name}" 기록이 내 지도에서 사라져요.`)){
-      state.places=state.places.filter(x=>x.id!==p.id);save();view={type:'list'};drawMap(false);renderAreas();renderPanel();toast('삭제했어요');
+      state.places=state.places.filter(x=>x.id!==p.id);save();cloudDelete(p);view={type:'list'};drawMap(false);renderAreas();renderPanel();toast('삭제했어요');
     }
   };
   loadAddr(p.lat,p.lng);
@@ -933,7 +946,7 @@ function renderNew(){
     const miss=!d.name.trim()?'가게 이름을 적어주세요':!d.rating?'별점을 눌러주세요':d.lat==null?'지도에서 위치를 찍어주세요':'';
     const err=$('#dErr');if(miss){err.textContent=miss;err.hidden=false;return;}
     const rec={id:'p'+Date.now().toString(36),name:d.name.trim(),lat:d.lat,lng:d.lng,region:d.region.trim()||d.zone||'기타',cat:d.cat,menu:d.menu.trim(),memo:d.memo.trim(),rating:d.rating,zone:d.zone||zoneByCoord(d.lat,d.lng)};
-    state.places.push(rec);save();clearSearchPin();
+    state.places.push(rec);save();cloudSave(rec);clearSearchPin();
     view={type:'detail',id:rec.id};drawMap(false);renderAreas();renderPanel();focusPlace(rec.id);
     toast(`${rec.name}을(를) 내 지도에 추가했어요`);
   };
@@ -965,6 +978,8 @@ V.addEventListener('click',async e=>{
   else if(d.sort){sortBy=d.sort;renderPanel();}
   else if(d.act==='add')startAdd();
   else if(d.act==='friend')setTab('friend');
+  else if(d.act==='share')$('#shareBtn').click();
+  else if(d.act==='nick')$('#nickBtn').click();
   else if(d.friend)openFriend(d.friend);
   else if(d.flist!==undefined){friend=null;view={type:'list'};drawMap(true);renderAreas();renderPanel();}
   else if(d.delfriend){if(await ask('이 친구 지도를 삭제할까요?','추천에서도 빠져요. 링크를 다시 받으면 언제든 추가할 수 있어요.')){state.friends=state.friends.filter(f=>f.id!==d.delfriend);save();friend=null;view={type:'list'};drawMap(true);renderAreas();renderPanel();toast('삭제했어요');}}
@@ -1010,7 +1025,7 @@ map.on('click',e=>{
   const lat=e.latlng.lat,lng=e.latlng.lng,mode=pick;endPick();
   if(mode==='move'&&view.type==='detail'){
     const p=state.places.find(x=>x.id===view.id);if(!p)return;
-    p.lat=lat;p.lng=lng;delete p.area;p.zone=zoneByCoord(lat,lng);save();drawMap(false);renderPanel();
+    p.lat=lat;p.lng=lng;delete p.area;p.zone=zoneByCoord(lat,lng);save();cloudSave(p);drawMap(false);renderPanel();
     fillFromCoord(p);setTimeout(()=>{save();renderAreas();},800);toast('위치를 옮겼어요');
   }else if(mode==='move'&&view.type==='new'){
     const d=view.draft;d.lat=lat;d.lng=lng;d.zone=zoneByCoord(lat,lng);fillFromCoord(d);renderPanel();showSearchPin(lat,lng,d.name);
@@ -1106,9 +1121,9 @@ function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');c
 /* ---------- 닉네임 / 공유 ---------- */
 const nickDlg=$('#nickDlg');
 function updNick(){$('#nickBtn').textContent=state.nick?state.nick+'님':'닉네임';}
-$('#nickBtn').onclick=()=>{$('#nickIn').value=state.nick;nickDlg.showModal();};
+$('#nickBtn').onclick=()=>{$('#nickIn').value=state.nick;$('#pubIn').checked=state.isPublic!==false;nickDlg.showModal();};
 $('#nickCancel').onclick=()=>nickDlg.close();
-$('#nickForm').onsubmit=e=>{e.preventDefault();state.nick=$('#nickIn').value.trim().slice(0,16);save();updNick();nickDlg.close();renderPanel();};
+$('#nickForm').onsubmit=e=>{e.preventDefault();state.nick=$('#nickIn').value.trim().slice(0,16);state.isPublic=$('#pubIn').checked;save();cloudProfile();updNick();nickDlg.close();renderPanel();};
 $('#shareBtn').onclick=async()=>{
   const sd=$('#shareDlg');
   if(!state.places.length){$('#shareUrl').value='';$('#shareMsg').textContent='먼저 맛집을 한 곳 이상 추가해 주세요.';sd.showModal();return;}
@@ -1135,6 +1150,57 @@ function demoFriend(){
   ]};
 }
 
+/* ---------- 공용 서버 (Supabase, 익명 계정) ---------- */
+const SB_URL='https://zvabbgznfsoymqsjwtkf.supabase.co';
+const SB_KEY='sb_publishable_ccIZB5HMmd5z2dYfzdKLAg_8i26jocb'; // 공개용 키 (브라우저에 노출돼도 되는 값, 권한은 RLS가 제한)
+let SB=null,me=null,cloud='off',cloudErr='';
+let people=[]; // 다른 사용자들 {id,uid,nick,places,cloud:true}
+const toRow=p=>({name:String(p.name).slice(0,40),lat:p.lat,lng:p.lng,region:String(p.region||'').slice(0,20),cat:p.cat,menu:String(p.menu||'').slice(0,40),memo:String(p.memo||'').slice(0,140),rating:rt(p),zone:p.zone||null});
+function neighbors(){ // 입맛 이웃: 3곳 이상 기록한 다른 사용자 중 일치도 높은 순
+  return people.filter(f=>f.places.length>=3).map(f=>({p:f,m:fMatch(f)})).filter(x=>x.m.score!=null)
+    .sort((a,b)=>(b.m.score+Math.min(b.m.shared,5)*.02)-(a.m.score+Math.min(a.m.shared,5)*.02));
+}
+const recSources=()=>[...state.friends,...neighbors().slice(0,30).map(x=>x.p)];
+async function cloudProfile(){
+  if(cloud!=='on')return;
+  await SB.from('profiles').upsert({id:me,nick:state.nick||'익명',is_public:state.isPublic!==false});
+}
+async function cloudSave(p){
+  if(cloud!=='on')return;
+  try{
+    if(p.sid){await SB.from('places').update(toRow(p)).eq('id',p.sid);}
+    else{const {data,error}=await SB.from('places').insert(toRow(p)).select('id').single();if(!error&&data){p.sid=data.id;save();}}
+  }catch(e){}
+}
+async function cloudDelete(p){if(cloud==='on'&&p.sid){try{await SB.from('places').delete().eq('id',p.sid);}catch(e){}}}
+async function loadPeople(){
+  const [pl,pr]=await Promise.all([
+    SB.from('places').select('id,user_id,name,lat,lng,region,cat,menu,memo,rating,zone').neq('user_id',me).limit(5000),
+    SB.from('profiles').select('id,nick').neq('id',me).limit(5000)]);
+  if(pl.error)throw pl.error;
+  const nick=Object.fromEntries((pr.data||[]).map(x=>[x.id,x.nick])),by={};
+  (pl.data||[]).forEach(r=>{(by[r.user_id]=by[r.user_id]||[]).push({id:'u'+r.id,name:r.name,lat:r.lat,lng:r.lng,region:r.region,cat:r.cat,menu:r.menu,memo:r.memo,rating:r.rating,zone:r.zone});});
+  people=Object.entries(by).map(([uid,places])=>({id:'U'+uid,uid,nick:nick[uid]||'익명',places,cloud:true}));
+}
+async function cloudInit(){
+  if(!window.supabase){cloud='error';cloudErr='서버 라이브러리를 불러오지 못했어요';return;}
+  cloud='connecting';
+  try{
+    SB=window.supabase.createClient(SB_URL,SB_KEY);
+    let {data:{session}}=await SB.auth.getSession();
+    if(!session){ // 가입 화면 없이 익명 계정 자동 생성
+      const {data,error}=await SB.auth.signInAnonymously();
+      if(error)throw error;session=data.session;
+    }
+    me=session.user.id;cloud='on';cloudErr='';
+    await cloudProfile();
+    const todo=state.places.filter(p=>!p.sid); // 이 기기에만 있던 기록을 서버로 올림
+    if(todo.length){const {data,error}=await SB.from('places').insert(todo.map(toRow)).select('id');if(!error&&data)data.forEach((r,i)=>{if(todo[i])todo[i].sid=r.id;});save();}
+    await loadPeople();
+  }catch(e){cloud='error';cloudErr=e.message||String(e);}
+  if(view.type==='list'){if(tab==='eat')drawMap(false);else if(tab==='friend'&&!friend)drawMap(false);renderAreas();renderPanel();}
+}
+
 /* ---------- 시작 ---------- */
 async function boot(){
   updNick();
@@ -1145,6 +1211,7 @@ async function boot(){
   }catch(e){}}
   tab='eat';friend=null;view={type:'list'};drawMap('eat');renderAreas();renderPanel();booted=true;refineAreas();
 }
+cloudInit();
 window.addEventListener('hashchange',boot);
 boot();
 }
