@@ -52,6 +52,11 @@ create policy "places insert" on public.places for insert with check (user_id = 
 create policy "places update" on public.places for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "places delete" on public.places for delete using (user_id = auth.uid());
 
+-- 3-1) Data API 접근 권한 (프로젝트 생성 때 'Grant API access to new tables automatically'를 꺼도 동작하도록)
+--      익명 계정도 로그인 상태로 취급되어 authenticated 역할을 씀. 실제로 무엇을 읽고 쓸 수 있는지는 위 RLS 규칙이 결정
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.places to authenticated;
+
 -- 4) 수정 시각 자동 갱신
 create or replace function public.touch_updated_at() returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end $$;
