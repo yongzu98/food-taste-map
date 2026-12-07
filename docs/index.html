@@ -1309,7 +1309,8 @@ function geoFind(p){
 }
 async function loadCurators(){
   if(!SB||!KS)return;
-  const [cs,ps]=await Promise.all([SB.from('curators').select('id,nick,source_name,source_url,note'),SB.from('curator_places').select('id,curator_id,name,addr,region,cat,menu,memo,rating,rating_basis,source_url')]);
+  let cs,ps;
+  try{[cs,ps]=await Promise.all([SB.from('curators').select('id,nick,source_name,source_url,note'),SB.from('curator_places').select('id,curator_id,name,addr,region,cat,menu,memo,rating,rating_basis,source_url')]);}catch(e){return;}
   if(cs.error||ps.error)return;
   const out=[];
   for(const c of cs.data||[]){
