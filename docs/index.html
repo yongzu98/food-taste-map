@@ -3,7 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>음식 취향 지도</title>
+<title>음식 취향 지도 · 나와 입맛 맞는 사람이 좋아한 맛집 (직장인 점심 추천)</title>
+<meta name="description" content="내가 가본 맛집 5곳에 별점을 남기면 입맛이 비슷한 사람을 찾아 그 사람들이 좋아한 맛집을 보여드려요. 성수·강남·여의도·광화문·을지로·판교 직장인 점심 맛집을 광고 없이, 가입 없이.">
+<meta name="keywords" content="맛집 추천, 직장인 점심, 점심 맛집, 성수 맛집, 강남역 맛집, 여의도 맛집, 광화문 맛집, 을지로 맛집, 판교 맛집, 맛집 지도, 취향 추천">
+<link rel="canonical" href="https://yongzu98.github.io/food-taste-map/">
+<meta name="theme-color" content="#3182F6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="음식 취향 지도">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="음식 취향 지도 · 나와 입맛 맞는 사람이 좋아한 맛집">
+<meta property="og:description" content="맛집 5곳에 별점을 남기면 입맛 비슷한 사람의 맛집을 추천해 드려요. 광고 없이, 가입 없이.">
+<meta property="og:url" content="https://yongzu98.github.io/food-taste-map/">
+<meta property="og:image" content="https://yongzu98.github.io/food-taste-map/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="sitemap" type="application/xml" href="https://yongzu98.github.io/food-taste-map/sitemap.xml">
+<!-- 구글 서치 콘솔 / 네이버 서치어드바이저 소유 확인 태그는 등록 후 여기에 추가 -->
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "음식 취향 지도", "url": "https://yongzu98.github.io/food-taste-map/", "applicationCategory": "LifestyleApplication", "operatingSystem": "Web", "inLanguage": "ko", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "description": "내가 가본 맛집에 별점을 남기면 입맛이 비슷한 사람을 찾아, 그 사람들이 좋아한 맛집을 추천해 주는 지도. 성수·강남·여의도·광화문 등 직장인 점심 맛집."}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
@@ -250,6 +266,7 @@ dialog::backdrop{background:rgba(0,23,51,.4)}
 </style>
 </head>
 <body>
+<noscript><p style="padding:16px">음식 취향 지도는 자바스크립트가 필요해요. 지역별 직장인 점심 맛집: <a href="area/gangnam.html">강남역 맛집</a> · <a href="area/yeoksam.html">역삼역 맛집</a> · <a href="area/sinnonhyeon.html">신논현·신사 맛집</a> · <a href="area/samseong.html">삼성역 맛집</a> · <a href="area/dogok.html">도곡·매봉 맛집</a> · <a href="area/yeouido.html">여의도 맛집</a> · <a href="area/gwanghwamun.html">광화문 맛집</a> · <a href="area/cityhall.html">시청역 맛집</a> · <a href="area/euljiro.html">을지로 맛집</a> · <a href="area/mapo.html">마포·공덕 맛집</a> · <a href="area/hapjeong.html">합정·홍대 맛집</a> · <a href="area/yongsan.html">용산·삼각지 맛집</a> · <a href="area/sangam.html">상암 DMC 맛집</a> · <a href="area/guro.html">구로디지털단지 맛집</a> · <a href="area/magok.html">마곡 맛집</a> · <a href="area/pangyo.html">판교 맛집</a> · <a href="area/bundang.html">분당 맛집</a> · <a href="area/bangi.html">방이·잠실 맛집</a> · <a href="area/munjeong.html">문정 맛집</a> · <a href="area/">전체 보기</a></p></noscript>
 <div class="app">
   <header>
     <div class="logo">
@@ -308,6 +325,15 @@ dialog::backdrop{background:rgba(0,23,51,.4)}
   <div class="sharebox"><input class="inp" id="shareUrl" readonly><button class="btn primary" id="copyBtn">복사</button></div>
   <p id="shareMsg" style="margin:10px 0 0"></p>
   <div class="foot"><button class="btn grey" id="shareClose">닫기</button></div>
+</div></dialog>
+
+<dialog id="recDlg"><div class="dlg">
+  <h2>다른 기기에서도 내 지도 보기</h2>
+  <p>휴대폰·PC 등 다른 기기에서 이 링크를 열면 지금 지도와 연결돼요. 가입이나 로그인은 필요 없어요.</p>
+  <div class="sharebox"><input class="inp" id="recUrl" readonly placeholder="링크 만드는 중…"><button class="btn primary" id="recCopy">복사</button></div>
+  <p id="recMsg" style="margin:10px 0 0"></p>
+  <div class="note" style="margin-top:12px">🔒 이 링크는 <b>내 지도의 열쇠</b>예요. 가진 사람은 내 기록을 고칠 수 있으니 친구에게 보내지 말고, 나만 보는 메모장이나 '나와의 채팅'에 저장해 두세요. 친구에게 보여줄 때는 '공유' 링크를 쓰세요.</div>
+  <div class="foot"><button class="btn grey" id="recNew">새 링크로 바꾸기</button><button class="btn grey" id="recClose">닫기</button></div>
 </div></dialog>
 
 <dialog id="confirmDlg"><div class="dlg">
@@ -681,7 +707,8 @@ function renderMine(){
   if(!all.length){
     V.innerHTML=`<h2 class="t3">${who} 맛집 지도</h2>
       <div class="hero"><div class="emo">🗺️</div><b>첫 맛집을 기록해 보세요</b><p>지도 위 검색창에 가게 이름을 치면<br>바로 별점을 매기고 추가할 수 있어요.</p><button class="btn primary" data-act="add">맛집 추가하기</button></div>
-      <div class="note">친구가 보낸 지도 링크가 있나요? <button class="link" data-act="friend">친구와 비교하기</button></div>`;
+      <div class="note">친구가 보낸 지도 링크가 있나요? <button class="link" data-act="friend">친구와 비교하기</button></div>
+      <div class="note">다른 기기에서 쓰던 지도가 있나요? 그 기기에서 <b>내 지도 → 다른 기기에서 보기</b>로 만든 링크를 여기서 열면 이어져요.</div>`;
     return;
   }
   const inArea=all.filter(p=>area==='수도권 밖'?zoneOf(p)===area:inZone(p,area));
@@ -697,6 +724,7 @@ function renderMine(){
   V.innerHTML=`<h2 class="t3">${area==='전체'?who+' 맛집 지도':esc(area)+' 맛집'}</h2>
     <p class="sub">${area==='전체'?`${all.length}곳을 기록했어요`:`${inArea.length}곳 · <button class="link" data-area="전체">전체 보기</button>`}${area==='수도권 밖'?'<br>지금은 서울·인천·경기만 지도로 보여드려요. 기록은 그대로 남아 있어요.':''}</p>
     ${inArea.length?`<div class="stats"><div class="stat best"><b>${n5}</b><span>인생 맛집</span></div><div class="stat good"><b>${n4}</b><span>또 갈 집</span></div><div class="stat"><b>${inArea.length}</b><span>전체</span></div></div>
+    <button class="btn grey" data-act="recov" style="width:100%;margin:2px 0 12px">📱 다른 기기에서도 내 지도 보기</button>
     ${catChips(inArea)}<div class="toolbar"><span class="sub" style="margin:0">카드를 누르면 바로 수정할 수 있어요</span>${sortSeg()}</div>`:''}${body}`;
 }
 function renderFriend(){
@@ -808,6 +836,7 @@ function loadNearby(){ // 아는 사람 평가가 없는 근처 식당 (카카�
   if(cat==='전체'||!KW[cat])P.categorySearch('FD6',cb,opt);
   else P.keywordSearch(KW[cat],cb,{...opt,category_group_code:cat==='카페·디저트'?'CE7':'FD6'});
 }
+const AREA_LINK='<p class="sub" style="margin:20px 0 0;text-align:center"><a href="area/" style="color:var(--g600)">지역별 직장인 점심 맛집 모음 보기</a></p>';
 function renderEat(){
   const L_=state.lunch,s=L_.spot,pref=myPref();
   const catsByPref=CATS.slice().sort((a,b)=>(pref[b]||0)-(pref[a]||0));
@@ -820,7 +849,7 @@ function renderEat(){
         <div class="spotres" id="spotRes">${spotRes.map((r,i)=>`<button data-spotpick="${i}"><b>${esc(r.name)}</b><span class="ad">${esc(r.addr)}</span></button>`).join('')}</div>`:''}
       ${s?`<label class="fl" style="margin-top:14px">얼마나 걸어갈래요?</label><div class="seg" role="group" aria-label="걸어갈 거리">${WALK.map(([m,l])=>`<button data-walk="${m}" aria-pressed="${L_.walk===m}">도보 ${l}</button>`).join('')}</div>`:''}
     </div>`;
-  if(!s){V.innerHTML=html+`<div class="note">한 번 정해두면 다음부터는 버튼 한 번으로 추천을 받아요. 정한 곳은 이 기기에만 저장돼요.</div>`+progressBox(false);return;}
+  if(!s){V.innerHTML=html+`<div class="note">한 번 정해두면 다음부터는 버튼 한 번으로 추천을 받아요. 정한 곳은 이 기기에만 저장돼요.</div>`+progressBox(false)+AREA_LINK;return;}
   if(profilePct()<100)html+=progressBox(false);
   html+=`<div class="chips" style="margin-top:14px">${['전체',...catsByPref].map(c=>`<button class="chip" data-lcat="${c}" aria-pressed="${c===L_.cat}">${c==='전체'?'다 좋아':EMO[c]+' '+c}</button>`).join('')}</div>
     <p class="taste">${state.places.length>=3?`내 입맛: ${top.map(([c,v])=>`<b>${EMO[c]} ${c}</b> ${pct(v)}%`).join(' · ')}`:`맛집을 3곳 이상 기록하면 입맛을 파악해서 좋아하는 종류를 먼저 보여드려요.`}</p>`;
@@ -843,7 +872,7 @@ function renderEat(){
       <span class="txt"><span class="nm">${esc(x.name)}</span><span class="meta">${esc(x.cat)} · 도보 ${walkMin(x.d)}분</span></span>
       <span style="display:flex;gap:4px"><a class="btn ghost" style="min-height:34px;padding:0 10px;font-size:13px" href="${esc(x.url)}" target="_blank" rel="noopener">정보</a><button class="btn grey" style="min-height:34px;padding:0 10px;font-size:13px" data-nb="${i}">가봤어요</button></span></div>`).join('')}</div>`;
   nearby.shown=nb;
-  V.innerHTML=html;
+  V.innerHTML=html+AREA_LINK;
 }
 function setSpot(sp,keep){
   state.lunch.spot=sp;
@@ -1098,6 +1127,7 @@ V.addEventListener('click',async e=>{
   else if(d.act==='blendshare')shareBlend(d.fid);
   else if(d.act==='teamshare')shareTeam();
   else if(d.act==='nick')$('#nickBtn').click();
+  else if(d.act==='recov')openRecovery(false);
   else if(d.friend)openFriend(d.friend);
   else if(d.flist!==undefined){friend=null;view={type:'list'};drawMap(true);renderAreas();renderPanel();}
   else if(d.delfriend){if(await ask('이 친구 지도를 삭제할까요?','추천에서도 빠져요. 링크를 다시 받으면 언제든 추가할 수 있어요.')){state.friends=state.friends.filter(f=>f.id!==d.delfriend);save();friend=null;view={type:'list'};drawMap(true);renderAreas();renderPanel();toast('삭제했어요');}}
@@ -1251,6 +1281,26 @@ $('#shareBtn').onclick=async()=>{
 };
 $('#copyBtn').onclick=async()=>{const u=$('#shareUrl');try{await navigator.clipboard.writeText(u.value);$('#shareMsg').textContent='복사했어요. 카톡에 붙여넣어 보내보세요.';}catch(e){u.select();$('#shareMsg').textContent='자동 복사가 안 돼요. 선택된 링크를 직접 복사해 주세요.';}};
 $('#shareClose').onclick=()=>$('#shareDlg').close();
+/* 복구 링크: 다른 기기의 익명 계정을 같은 '지도 주인'으로 연결 */
+async function openRecovery(fresh){
+  const dl=$('#recDlg');if(!dl.open)dl.showModal();
+  const u=$('#recUrl'),m=$('#recMsg');
+  if(cloud!=='on'){u.value='';m.textContent='서버에 연결된 뒤에 만들 수 있어요. 잠시 후 다시 눌러주세요.';return;}
+  const k='recov:'+me;let code=null;
+  try{if(!fresh)code=localStorage.getItem(k);}catch(e){}
+  if(!code){
+    u.value='';m.textContent='링크 만드는 중…';
+    const {data,error}=await SB.rpc('create_recovery_code');
+    if(error||!data){m.textContent='링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요.';return;}
+    code=data;try{localStorage.setItem(k,code);}catch(e){}
+  }
+  u.value=location.origin+location.pathname+'#r='+code;
+  m.textContent=fresh?'새 링크를 만들었어요. 예전 링크는 이제 쓸 수 없어요.':'이 링크를 다른 기기에서 열어보세요.';
+  u.select();
+}
+$('#recCopy').onclick=async()=>{const u=$('#recUrl');if(!u.value)return;try{await navigator.clipboard.writeText(u.value);$('#recMsg').textContent='복사했어요. 나만 보는 곳에 저장해 두세요.';}catch(e){u.select();$('#recMsg').textContent='자동 복사가 안 돼요. 선택된 링크를 직접 복사해 주세요.';}};
+$('#recNew').onclick=()=>openRecovery(true);
+$('#recClose').onclick=()=>$('#recDlg').close();
 
 /* ---------- 예시 친구 (가상의 가게, 테스트용) ---------- */
 function demoFriend(){
@@ -1363,18 +1413,46 @@ async function cloudInit(){
       const {data,error}=await SB.auth.signInAnonymously();
       if(error)throw error;session=data.session;
     }
-    me=session.user.id;cloud='on';cloudErr='';
+    me=session.user.id;
+    try{const r=await SB.rpc('my_owner');if(!r.error&&r.data)me=r.data;}catch(e){} // 복구 링크로 연결된 기기면 지도 주인 계정
+    cloud='on';cloudErr='';
+    await redeemFromHash(true);
     await cloudProfile();
     const todo=state.places.filter(p=>!p.sid); // 이 기기에만 있던 기록을 서버로 올림
     if(todo.length){const {data,error}=await SB.from('places').insert(todo.map(toRow)).select('id');if(!error&&data)data.forEach((r,i)=>{if(todo[i])todo[i].sid=r.id;});save();}
+    await pullMine();
     await loadPeople();
   }catch(e){cloud='error';cloudErr=e.message||String(e);}
   if(view.type==='list'){if(tab==='eat')drawMap(false);else if(tab==='friend'&&!friend)drawMap(false);renderAreas();renderPanel();}
 }
 
+/* 서버에만 있는 내 기록(다른 기기에서 쓴 것)을 이 기기로 가져옴 */
+async function pullMine(){
+  const {data,error}=await SB.from('places').select('id,name,lat,lng,region,cat,menu,memo,rating,zone').eq('user_id',me).limit(5000);
+  if(error||!data)return;
+  const have=new Set(state.places.map(p=>p.sid).filter(Boolean));let n=0;
+  data.forEach(r=>{if(have.has(r.id))return;state.places.push({id:'p'+r.id.slice(0,8),sid:r.id,name:r.name,lat:r.lat,lng:r.lng,region:r.region,cat:r.cat,menu:r.menu,memo:r.memo,rating:r.rating,zone:r.zone});n++;});
+  if(n){save();if(booted){drawMap(false);renderAreas();renderPanel();}}
+  return n;
+}
+/* 주소창의 #r=코드 (복구 링크) 처리 */
+async function redeemFromHash(initial){
+  const code=(location.hash.split('#r=')[1]||'').trim();
+  if(!code||cloud!=='on')return;
+  history.replaceState(null,'',location.pathname);
+  const {data,error}=await SB.rpc('redeem_recovery_code',{code});
+  if(error||!data){toast('복구 링크가 맞지 않아요. 새 링크인지 확인해 주세요.');return;}
+  me=data;
+  try{const pr=await SB.from('profiles').select('nick,is_public').eq('id',me).maybeSingle(); // 지도 주인의 닉네임·공개 설정을 이어받음
+    if(pr.data){if(pr.data.nick&&pr.data.nick!=='익명')state.nick=pr.data.nick;state.isPublic=pr.data.is_public;save();updNick();}}catch(e){}
+  if(!initial){await cloudProfile();await pullMine();await loadPeople();}
+  toast('다른 기기의 지도와 연결했어요');
+}
+
 /* ---------- 시작 ---------- */
 async function boot(){
   updNick();
+  if(location.hash.startsWith('#r=')){if(cloud==='on')redeemFromHash(false);if(booted)return;history.replaceState(null,'',location.pathname+location.hash);}
   const code=(location.hash.split('#m=')[1]||'').trim();
   if(code){try{
     const f=addFriend(await decodeMap(code));history.replaceState(null,'',location.pathname); // 받은 링크는 친구 목록에 저장
