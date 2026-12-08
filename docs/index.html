@@ -1320,7 +1320,9 @@ function geoFind(p){
     const key='geo2:'+p.name+'|'+(p.near||'');
     try{const c=sessionStorage.getItem(key);if(c)return res(JSON.parse(c));}catch(e){}
     const done=v=>{try{sessionStorage.setItem(key,JSON.stringify(v));}catch(e){}res(v);};
-    let core=norm(p.name);
+    // "봉피양 강남"처럼 지점 표기가 붙은 이름은 첫 단어(가게 이름)로 대조하고, 지점은 기준역 근처 검색으로 가린다
+    const first=p.name.trim().split(/\s+/)[0];
+    let core=norm(/\s/.test(p.name.trim())&&norm(first).length>=2?first:p.name);
     const cut=core.replace(/(본점|직영점|직영\d*호점|[가-힣a-z0-9]{1,6}점)$/,'');
     if(cut.length>=2)core=cut;
     const c=await stationAt(p.near);
