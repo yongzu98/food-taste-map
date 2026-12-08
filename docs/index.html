@@ -156,6 +156,17 @@ textarea.inp{min-height:88px;resize:vertical;line-height:1.5}
 .err{color:var(--red);font-size:13px;margin:6px 0 0}
 /* 오늘 뭐 먹지 */
 .box{background:var(--g50);border-radius:20px;padding:16px;margin:16px 0 4px}
+/* 빠르게 5곳 채우기 */
+.qcard{background:#fff;border:1px solid var(--g200);border-radius:24px;padding:26px 20px 20px;margin:14px 0 10px;text-align:center;box-shadow:var(--sh-sm);animation:qin .35s var(--ease)}
+@keyframes qin{from{opacity:0;transform:translateY(8px)}}
+.qcard .emo{font-size:40px;line-height:1}
+.qcard h3{font-size:24px;margin:10px 0 2px;letter-spacing:-.03em}
+.qcard .meta{color:var(--g600);font-size:14px}
+.qcard .q{margin:18px 0 6px;font-weight:700;color:var(--g800)}
+.qcard .rl{display:flex;justify-content:space-between;font-size:12px;color:var(--g500);padding:0 6px;margin-top:2px}
+.qskip{width:100%;margin-top:14px}
+.qhead{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 .box .fl{margin:0 0 8px}
 .taste{font-size:13.5px;color:var(--g700);margin:10px 0 0}
 .taste b{color:var(--g900)}
@@ -675,6 +686,7 @@ function renderPanel(){
   else if(view.type==='fdetail')renderFDetail();
   else if(view.type==='rdetail')renderRDetail();
   else if(view.type==='team')renderTeam();
+  else if(view.type==='quick')renderQuick();
   else if(tab==='eat')renderEat();
   else if(tab==='friend')friend?renderFriend():renderFriends();
   else renderMine();
@@ -706,7 +718,7 @@ function renderMine(){
   const who=state.nick?esc(state.nick)+'님의':'나의';
   if(!all.length){
     V.innerHTML=`<h2 class="t3">${who} 맛집 지도</h2>
-      <div class="hero"><div class="emo">🗺️</div><b>첫 맛집을 기록해 보세요</b><p>지도 위 검색창에 가게 이름을 치면<br>바로 별점을 매기고 추가할 수 있어요.</p><button class="btn primary" data-act="add">맛집 추가하기</button></div>
+      <div class="hero"><div class="emo">🗺️</div><b>첫 맛집을 기록해 보세요</b><p>지도 위 검색창에 가게 이름을 치면<br>바로 별점을 매기고 추가할 수 있어요.</p><button class="btn primary" data-act="quick" style="margin-bottom:8px">⚡ 1분 만에 ${NEED}곳 채우기</button><br><button class="btn grey" data-act="add">맛집 추가하기</button></div>
       <div class="note">친구가 보낸 지도 링크가 있나요? <button class="link" data-act="friend">친구와 비교하기</button></div>
       <div class="note">다른 기기에서 쓰던 지도가 있나요? 그 기기에서 <b>내 지도 → 다른 기기에서 보기</b>로 만든 링크를 여기서 열면 이어져요.</div>`;
     return;
@@ -778,7 +790,7 @@ function addFriend(f){ // 같은 닉네임이면 최신 링크로 교체
   if(i>=0){f.id=state.friends[i].id;state.friends[i]=f;}else state.friends.push(f);
   save();return f;
 }
-function openFriend(id){friend=state.friends.find(f=>f.id===id)||people.find(f=>f.id===id)||null;tab='friend';view={type:'list'};drawMap(true);renderAreas();renderPanel();}
+function openFriend(id){track('neighbor_open',{web:String(id).startsWith('C')});friend=state.friends.find(f=>f.id===id)||people.find(f=>f.id===id)||null;tab='friend';view={type:'list'};drawMap(true);renderAreas();renderPanel();}
 
 /* ---------- 오늘 뭐 먹지: 기준 위치 근처에서, 입맛 맞는 사람이 좋다고 한 곳 ---------- */
 const WALK=[[400,'5분'],[800,'10분'],[1200,'15분']];
@@ -888,7 +900,7 @@ function findSpot(){
   },{size:6,rect:`${SUDO[0][1]},${SUDO[0][0]},${SUDO[1][1]},${SUDO[1][0]}`});
 }
 V.addEventListener('keydown',e=>{if(e.target.id==='spotIn'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();findSpot();}});
-function openRDetail(i){view={type:'rdetail',i,id:'rec'+i};renderPanel();focusPlace('rec'+i);showPanel();}
+function openRDetail(i){track('rec_open',{i});view={type:'rdetail',i,id:'rec'+i};renderPanel();focusPlace('rec'+i);showPanel();}
 function renderRDetail(){
   const g=recCache[view.i];if(!g){view={type:'list'};return renderPanel();}
   const p=g.p;
@@ -923,7 +935,70 @@ function progressBox(big){
   return `<div class="box"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>입맛 프로필 ${p}% 완성</b><span class="sub" style="margin:0">100%가 되면 입맛 이웃이 열려요</span></div>
     <div class="bar" style="margin:10px 0 4px"><i style="width:${p}%"></i></div>
     ${big||p<100?`<ul class="steps">${st.map(x=>`<li class="${x.ok?'ok':''}"><i>${x.ok?'✓':''}</i>${x.label}</li>`).join('')}</ul>`:''}
-    ${next&&next.act?`<button class="btn primary" data-act="${next.act}" style="margin-top:12px">${next.act==='add'?'맛집 별점 남기기':'닉네임 정하기'}</button>`:''}</div>`;
+    ${state.places.length<NEED?`<button class="btn primary" data-act="quick" style="margin-top:12px;width:100%">⚡ 1분 만에 ${NEED}곳 채우기</button><button class="link" data-act="add" style="display:block;margin:10px auto 0">직접 검색해서 추가할게요</button>`
+      :next&&next.act?`<button class="btn primary" data-act="${next.act}" style="margin-top:12px">${next.act==='add'?'맛집 별점 남기기':'닉네임 정하기'}</button>`:''}</div>`;
+}
+
+/* ---------- 빠르게 5곳 채우기: 웹 출처 사용자가 추천한 근처 가게를 한 장씩 보여주고 별점만 받음 ---------- */
+const QSTATIONS=['성수역','강남역','역삼역','삼성역','여의도역','광화문역','시청역','을지로3가역','공덕역','합정역','삼각지역','구로디지털단지역','디지털미디어시티역','판교역'];
+let qCenter=null,qList=[],qBusy=false;
+function openQuick(){
+  track('quick_open',{n:state.places.length});
+  const s=state.lunch.spot;qCenter=s?{name:s.name,lat:s.lat,lng:s.lng}:(state.quickCenter||null);
+  view={type:'quick'};buildQuick();renderPanel();showPanel();
+}
+async function setQuickCenter(name){
+  if(!KS){toast('지도를 불러오는 중이에요. 잠시 후 다시 눌러주세요');return;}
+  const c=await stationAt(name);qCenter={name,lat:c.lat,lng:c.lng};state.quickCenter=qCenter;save();buildQuick();renderPanel();
+}
+function buildQuick(){ // 아직 평가 안 한 가게를 '근처 + 여러 곳에서 추천' 순으로
+  const skip=new Set(state.quickSkip||[]),pool=[];
+  curators.forEach(c=>c.places.forEach(p=>{
+    if(state.places.some(m=>same(m,p))||skip.has(norm(p.name)))return;
+    const g=pool.find(x=>same(x.p,p));if(g)g.n++;else pool.push({p,n:1});
+  }));
+  const near=qCenter?pool.map(x=>({...x,d:dist(qCenter,x.p)})).filter(x=>x.d<=2000):pool.map(x=>({...x,d:0}));
+  near.sort((a,b)=>(b.n-a.n)||(a.d-b.d));
+  qList=near.slice(0,40);
+}
+function renderQuick(){
+  const n=Math.min(state.places.length,NEED),done=state.places.length>=NEED;
+  const head=`<div class="dhead"><button class="backbtn" data-back>${tab==='mine'?'내 지도':tab==='friend'?'입맛 이웃':'추천 목록'}</button></div>
+    <h2 class="t3">가봤던 곳에 별점만 눌러주세요</h2>
+    <div class="qhead"><span class="sub" style="margin:0">${done?'입맛 프로필 완성!':`${NEED-n}곳 더 남기면 입맛 이웃이 열려요`}</span><b>${n}/${NEED}</b></div>
+    <div class="bar"><i style="width:${n/NEED*100}%"></i></div>`;
+  const where=`<p class="sub" style="margin:14px 0 0">${qCenter?`<b>${esc(qCenter.name)}</b> 근처 가게를 보여드려요. 다른 동네:`:'자주 가는 동네를 고르면 그 근처 가게부터 보여드려요.'}</p>
+    <div class="qchips">${QSTATIONS.map(st=>`<button class="chip" data-qstation="${st}" aria-pressed="${!!qCenter&&qCenter.name===st}">${st.replace(/역$/,'')}</button>`).join('')}</div>`;
+  if(done&&!view.more){
+    V.innerHTML=head+`<div class="hero"><div class="emo">🎉</div><b>입맛 프로필이 완성됐어요</b><p>이제 나와 입맛이 비슷한 사람을 찾아서<br>그 사람들이 좋아한 곳을 먼저 보여드려요.</p>
+      <button class="btn primary" data-act="friend" style="margin-bottom:8px">입맛 이웃 보기</button><br><button class="btn grey" id="qMore">몇 곳 더 남기기</button></div>
+      <p class="sub" style="text-align:center">많이 남길수록 추천이 정확해져요.</p>`;
+    $('#qMore').onclick=()=>{view.more=true;renderPanel();};return;
+  }
+  if(!curators.length){V.innerHTML=head+`<div class="hero"><div class="emo">⏳</div><b>근처 가게를 불러오는 중이에요</b><p>잠시만 기다려 주세요.</p></div>`+where;return;}
+  if(!qCenter&&!state.places.length){V.innerHTML=head+where;return;}
+  const x=qList[0];
+  if(!x){V.innerHTML=head+`<div class="hero"><div class="emo">🔍</div><b>${qCenter?esc(qCenter.name)+' 근처에서 ':''}보여드릴 가게를 다 봤어요</b><p>다른 동네를 고르거나, 직접 검색해서 추가해 보세요.</p><button class="btn grey" data-act="add">직접 검색해서 추가</button></div>`+where;return;}
+  const p=x.p;
+  V.innerHTML=head+`<div class="qcard"><div class="emo">${EMO[p.cat]||'🍽️'}</div><h3>${esc(p.name)}</h3>
+      <div class="meta">${esc(p.cat)}${p.menu?' · '+esc(p.menu):''}${x.d?` · ${qCenter?esc(qCenter.name)+'에서 ':''}도보 ${walkMin(x.d)}분`:''}</div>
+      ${x.n>1?`<div class="meta" style="margin-top:2px">웹 출처 ${x.n}곳에서 추천</div>`:''}
+      <p class="q">가봤다면 몇 점인가요?</p>
+      <div class="stars" role="group" aria-label="별점">${[1,2,3,4,5].map(i=>`<button type="button" data-qrate="${i}" aria-label="${i}점, ${RATE[i]}">★</button>`).join('')}</div>
+      <div class="rl"><span>별로예요</span><span>인생 맛집</span></div>
+      <button class="btn grey qskip" data-act="qskip">안 가봤어요</button></div>`+where;
+  V.querySelectorAll('[data-qrate]').forEach(b=>{b.onmouseenter=()=>V.querySelectorAll('[data-qrate]').forEach(o=>o.classList.toggle('on',+o.dataset.qrate<=+b.dataset.qrate));});
+  V.querySelector('.stars').onmouseleave=()=>V.querySelectorAll('[data-qrate]').forEach(o=>o.classList.remove('on'));
+}
+function quickRate(r){
+  const x=qList[0];if(!x||qBusy)return;qBusy=true;
+  const p=x.p,rec={id:'p'+Date.now().toString(36),name:p.name,lat:p.lat,lng:p.lng,region:p.region||'',cat:p.cat,menu:'',memo:'',rating:r,zone:zoneByCoord(p.lat,p.lng)};
+  state.places.push(rec);save();cloudSave(rec);afterRate('quick');
+  qList.shift();toast(`${p.name} · ${RATE[r]}`);drawMap(false);renderAreas();renderPanel();qBusy=false;
+}
+function quickSkip(){
+  const x=qList.shift();if(!x)return;
+  state.quickSkip=[...(state.quickSkip||[]),norm(x.p.name)].slice(-300);save();renderPanel();
 }
 
 /* ---------- 입맛 블렌드 (1:1, 팀) ---------- */
@@ -1089,7 +1164,7 @@ function renderNew(){
     const miss=!d.name.trim()?'가게 이름을 적어주세요':!d.rating?'별점을 눌러주세요':d.lat==null?'지도에서 위치를 찍어주세요':'';
     const err=$('#dErr');if(miss){err.textContent=miss;err.hidden=false;return;}
     const rec={id:'p'+Date.now().toString(36),name:d.name.trim(),lat:d.lat,lng:d.lng,region:d.region.trim()||d.zone||'기타',cat:d.cat,menu:d.menu.trim(),memo:d.memo.trim(),rating:d.rating,zone:d.zone||zoneByCoord(d.lat,d.lng)};
-    state.places.push(rec);save();cloudSave(rec);clearSearchPin();
+    state.places.push(rec);save();cloudSave(rec);clearSearchPin();afterRate('search');
     view={type:'detail',id:rec.id};drawMap(false);renderAreas();renderPanel();focusPlace(rec.id);
     toast(`${rec.name}을(를) 내 지도에 추가했어요`);
   };
@@ -1128,6 +1203,10 @@ V.addEventListener('click',async e=>{
   else if(d.act==='teamshare')shareTeam();
   else if(d.act==='nick')$('#nickBtn').click();
   else if(d.act==='recov')openRecovery(false);
+  else if(d.act==='quick')openQuick();
+  else if(d.qstation)setQuickCenter(d.qstation);
+  else if(d.qrate)quickRate(+d.qrate);
+  else if(d.act==='qskip')quickSkip();
   else if(d.friend)openFriend(d.friend);
   else if(d.flist!==undefined){friend=null;view={type:'list'};drawMap(true);renderAreas();renderPanel();}
   else if(d.delfriend){if(await ask('이 친구 지도를 삭제할까요?','추천에서도 빠져요. 링크를 다시 받으면 언제든 추가할 수 있어요.')){state.friends=state.friends.filter(f=>f.id!==d.delfriend);save();friend=null;view={type:'list'};drawMap(true);renderAreas();renderPanel();toast('삭제했어요');}}
@@ -1153,6 +1232,7 @@ V.addEventListener('click',async e=>{
     try{const f=addFriend(await decodeMap(code));area='전체';refineAreas();openFriend(f.id);toast(`${f.nick}님 지도를 저장했어요`);}catch(err){$('#linkMsg').textContent='링크가 손상된 것 같아요. 다시 받아주세요.';}
   }
 });
+V.addEventListener('click',e=>{const a=e.target.closest('a[href*="map.kakao.com"]');if(a)track('kakao_click',{v:view.type,to:a.href.includes('/link/to/')?'route':'place'});});
 // 목록 카드에 마우스를 올리면 지도 핀 설명도 함께 보여줌
 const hovId=b=>b.dataset.open||b.dataset.fopen||(b.dataset.rec!=null?'rec'+b.dataset.rec:null);
 V.addEventListener('mouseover',e=>{const b=e.target.closest('[data-open],[data-fopen],[data-rec]');if(b)hoverPin(hovId(b),true);});
@@ -1272,7 +1352,7 @@ function updNick(){$('#nickBtn').textContent=state.nick?state.nick+'님':'닉네
 $('#nickBtn').onclick=()=>{$('#nickIn').value=state.nick;$('#pubIn').checked=state.isPublic!==false;nickDlg.showModal();};
 $('#nickCancel').onclick=()=>nickDlg.close();
 $('#nickForm').onsubmit=e=>{e.preventDefault();state.nick=$('#nickIn').value.trim().slice(0,16);state.isPublic=$('#pubIn').checked;save();cloudProfile();updNick();nickDlg.close();renderPanel();};
-$('#shareBtn').onclick=async()=>{
+$('#shareBtn').onclick=async()=>{track('share',{n:state.places.length});
   const sd=$('#shareDlg');
   if(!state.places.length){$('#shareUrl').value='';$('#shareMsg').textContent='먼저 맛집을 한 곳 이상 추가해 주세요.';sd.showModal();return;}
   $('#shareUrl').value=location.origin+location.pathname+'#m='+await encodeMap();
@@ -1292,7 +1372,7 @@ async function openRecovery(fresh){
     u.value='';m.textContent='링크 만드는 중…';
     const {data,error}=await SB.rpc('create_recovery_code');
     if(error||!data){m.textContent='링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요.';return;}
-    code=data;try{localStorage.setItem(k,code);}catch(e){}
+    code=data;try{localStorage.setItem(k,code);}catch(e){}track('recov_create');
   }
   u.value=location.origin+location.pathname+'#r='+code;
   m.textContent=fresh?'새 링크를 만들었어요. 예전 링크는 이제 쓸 수 없어요.':'이 링크를 다른 기기에서 열어보세요.';
@@ -1322,6 +1402,12 @@ function demoFriend(){
 const SB_URL='https://zvabbgznfsoymqsjwtkf.supabase.co';
 const SB_KEY='sb_publishable_ccIZB5HMmd5z2dYfzdKLAg_8i26jocb'; // 공개용 키 (브라우저에 노출돼도 되는 값, 권한은 RLS가 제한)
 let SB=null,me=null,cloud='off',cloudErr='';
+/* 사용 흐름 기록: 기기마다 임의 번호만 쓰고 이름·위치 같은 개인정보는 남기지 않음 */
+let DID='';
+try{DID=localStorage.getItem('ftm:did')||'';if(!DID){DID=(crypto.randomUUID?crypto.randomUUID():'d'+Math.random().toString(36).slice(2)+Date.now().toString(36));localStorage.setItem('ftm:did',DID);}}catch(e){DID='d'+Math.random().toString(36).slice(2,12)+Date.now().toString(36);}
+const evQ=[];
+function track(name,props){const row={device:DID.slice(0,40),name,props:props||{}};if(SB)SB.from('events').insert(row).then(()=>{},()=>{});else evQ.push(row);}
+function afterRate(src){const n=state.places.length;track('rate',{src,n});if(n===NEED)track('five_done',{src});}
 let people=[]; // 다른 사용자들 {id,uid,nick,places,cloud:true}
 const toRow=p=>({name:String(p.name).slice(0,40),lat:p.lat,lng:p.lng,region:String(p.region||'').slice(0,20),cat:p.cat,menu:String(p.menu||'').slice(0,40),memo:String(p.memo||'').slice(0,140),rating:rt(p),zone:p.zone||null});
 function neighbors(){ // 입맛 이웃: 3곳 이상 기록한 다른 사용자 중 일치도 높은 순
@@ -1390,16 +1476,20 @@ async function loadCurators(){
   let cs,ps;
   try{[cs,ps]=await Promise.all([SB.from('curators').select('id,nick,source_name,source_url,note'),SB.from('curator_places').select('id,curator_id,name,addr,near,region,cat,menu,memo,rating,rating_basis,source_url')]);}catch(e){return;}
   if(cs.error||ps.error)return;
+  const rows=ps.data||[],geo=new Array(rows.length);let k=0;
+  await Promise.all(Array.from({length:8},async()=>{while(k<rows.length){const i=k++;geo[i]=await geoFind(rows[i]);}})); // 8개씩 동시에 카카오 확인
   const out=[];
   for(const c of cs.data||[]){
     const places=[];
-    for(const r of (ps.data||[]).filter(x=>x.curator_id===c.id)){
-      const g=await geoFind(r);if(!g)continue;                 // 카카오에서 못 찾은 가게는 제외
+    for(const [i,r] of rows.entries()){
+      if(r.curator_id!==c.id)continue;
+      const g=geo[i];if(!g)continue;                 // 카카오에서 못 찾은 가게는 제외
       places.push({id:'c'+r.id,name:r.name,lat:g.lat,lng:g.lng,region:r.region,cat:CATS.includes(r.cat)?r.cat:'기타',menu:r.menu,memo:r.memo,rating:r.rating,rating_basis:r.rating_basis,source_url:r.source_url,addr:r.addr,kurl:g.url||''});
     }
     if(places.length)out.push({id:'C'+c.id,nick:c.nick,places,cloud:true,curator:c});
   }
   curators=out;people=[...people.filter(f=>!f.curator),...curators];
+  if(view.type==='quick'){buildQuick();renderPanel();}
   if(view.type==='list'||view.type==='team'){if(tab==='eat'||tab==='friend')drawMap(false);renderAreas();renderPanel();}
 }
 async function cloudInit(){
@@ -1407,6 +1497,7 @@ async function cloudInit(){
   cloud='connecting';
   try{
     SB=window.supabase.createClient(SB_URL,SB_KEY);
+    evQ.splice(0).forEach(r=>SB.from('events').insert(r).then(()=>{},()=>{}));
     if(KS)loadCurators();else window.addEventListener('ks-ready',()=>loadCurators(),{once:true}); // 웹 출처 사용자는 로그인 없이도 읽을 수 있음
     let {data:{session}}=await SB.auth.getSession();
     if(!session){ // 가입 화면 없이 익명 계정 자동 생성
@@ -1446,12 +1537,15 @@ async function redeemFromHash(initial){
   try{const pr=await SB.from('profiles').select('nick,is_public').eq('id',me).maybeSingle(); // 지도 주인의 닉네임·공개 설정을 이어받음
     if(pr.data){if(pr.data.nick&&pr.data.nick!=='익명')state.nick=pr.data.nick;state.isPublic=pr.data.is_public;save();updNick();}}catch(e){}
   if(!initial){await cloudProfile();await pullMine();await loadPeople();}
-  toast('다른 기기의 지도와 연결했어요');
+  track('recov_redeem');toast('다른 기기의 지도와 연결했어요');
 }
 
 /* ---------- 시작 ---------- */
+let visited=false;
 async function boot(){
   updNick();
+  if(!visited){visited=true;const h=location.hash;let ref='';try{ref=document.referrer?new URL(document.referrer).hostname:'';}catch(e){}
+    track('visit',{entry:h.startsWith('#m=')?'share':h.startsWith('#r=')?'recov':'direct',ref:ref.slice(0,60),n:state.places.length});}
   if(location.hash.startsWith('#r=')){if(cloud==='on')redeemFromHash(false);if(booted)return;history.replaceState(null,'',location.pathname+location.hash);}
   const code=(location.hash.split('#m=')[1]||'').trim();
   if(code){try{
