@@ -37,6 +37,8 @@ AREAS = [
     ('munjeong', '문정', ['문정역', '문정동', '법조타운'], ['문정역']),
 ]
 MIN_PLACES = 3
+# 폐업이 확인된 가게 (앱에서는 카카오 검색으로 자동으로 빠지지만, 정적 페이지는 직접 제외)
+CLOSED = {'우리마키'}
 
 e = lambda s: html.escape(str(s or ''), quote=True)
 
@@ -93,7 +95,7 @@ def main():
         rows = OrderedDict()  # 가게 이름 → 추천 목록 (같은 가게를 여러 출처가 추천하면 한 카드로)
         for c in data:
             for p in c['places']:
-                if p['near'] not in stations:
+                if p['near'] not in stations or p['name'] in CLOSED:
                     continue
                 key = p['name'].split(' ')[0]
                 r = rows.setdefault(key, {'name': p['name'], 'cat': p['cat'], 'menu': p['menu'], 'refs': []})
@@ -112,7 +114,7 @@ def main():
         cards = []
         for r in items:
             refs = ''.join(
-                f'<div class="src">· <a href="{e(c["source_url"])}" rel="nofollow noopener" target="_blank">{e(c["nick"])}</a> — {e(p["memo"])}</div>'
+                f'<div class="src">· <a href="{e(p.get("url") or c["source_url"])}" rel="nofollow noopener" target="_blank">{e(c["nick"])}</a> — {e(p["memo"])}</div>'
                 for c, p in r['refs'])
             cards.append(f'<article class="card"><h3>{e(r["name"])}</h3><div class="meta">{e(r["cat"])}{" · " + e(r["menu"]) if r["menu"] else ""}'
                          f'{" · " + str(len(r["refs"])) + "곳에서 추천" if len(r["refs"]) > 1 else ""}</div>{refs}</article>')
@@ -158,7 +160,7 @@ def _built_slugs():
     near = {p['near'] for c in data for p in c['places']}
     out = set()
     for slug, _, _, st in AREAS:
-        names = {p['name'].split(' ')[0] for c in data for p in c['places'] if p['near'] in st}
+        names = {p['name'].split(' ')[0] for c in data for p in c['places'] if p['near'] in st and p['name'] not in CLOSED}
         if len(names) >= MIN_PLACES:
             out.add(slug)
     return out
